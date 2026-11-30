@@ -60,7 +60,7 @@ jobs:
       with:
         solution-file: SourceDocParserLib.slnx
     - name: End Sonar analysis
-      if: always() && steps.sonar-begin.outcome == 'success'
+      if: ${{ !cancelled() && steps.sonar-begin.outcome == 'success' }}
       uses: glennawatson/actions-common/.github/actions/sonarcloud@e793ab9257b1b034ed5cb9695609338317ea1221 # main
       with:
         extra-begin-args: >-
