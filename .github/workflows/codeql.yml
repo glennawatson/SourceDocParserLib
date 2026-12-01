@@ -28,7 +28,7 @@ jobs:
         fetch-depth: 0
         fetch-tags: true
     - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         minver-tag-prefix: 'v'
         minver-minimum-major-minor: '1.4'
@@ -40,7 +40,7 @@ jobs:
         build-mode: manual
         queries: security-extended
     - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-build@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         solution-file: SourceDocParserLib.slnx
     - name: Perform CodeQL analysis

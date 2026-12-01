@@ -23,7 +23,7 @@ jobs:
         fetch-depth: 0
     - name: Setup .NET Environment
       id: environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         minver-tag-prefix: 'v'
         minver-minimum-major-minor: '1.4'
@@ -34,7 +34,7 @@ jobs:
         python-version: '3.x'
     - name: Begin Sonar analysis
       id: sonar-begin
-      uses: glennawatson/actions-common/.github/actions/sonarcloud@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/sonarcloud@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         extra-begin-args: >-
           /d:sonar.issue.ignore.multicriteria=nullForgiving,nullChecks
@@ -52,16 +52,16 @@ jobs:
         test-exclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
         working-directory: src
     - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-build@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         solution-file: SourceDocParserLib.slnx
     - name: Test
-      uses: glennawatson/actions-common/.github/actions/dotnet-test@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-test@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         solution-file: SourceDocParserLib.slnx
     - name: End Sonar analysis
       if: ${{ !cancelled() && steps.sonar-begin.outcome == 'success' }}
-      uses: glennawatson/actions-common/.github/actions/sonarcloud@2125e79bf09dea49223118573fb75c24ea63a507 # main
+      uses: glennawatson/actions-common/.github/actions/sonarcloud@804f9721db60cf942baca54589e93202bcf2ab1c # main
       with:
         extra-begin-args: >-
           /d:sonar.issue.ignore.multicriteria=nullForgiving,nullChecks

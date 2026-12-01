@@ -55,7 +55,7 @@ runs:
   using: composite
   steps:
   - id: shared
-    uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@2125e79bf09dea49223118573fb75c24ea63a507 # main
+    uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@804f9721db60cf942baca54589e93202bcf2ab1c # main
     with:
       bump: ${{ inputs.bump }}
       tag-prefix: ${{ inputs.tag-prefix }}

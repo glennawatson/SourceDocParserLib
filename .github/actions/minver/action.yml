@@ -45,7 +45,7 @@ runs:
   using: composite
   steps:
   - id: shared
-    uses: glennawatson/actions-common/.github/actions/minver@2125e79bf09dea49223118573fb75c24ea63a507 # main
+    uses: glennawatson/actions-common/.github/actions/minver@804f9721db60cf942baca54589e93202bcf2ab1c # main
     with:
       tag-prefix: ${{ inputs.tag-prefix }}
       minimum-major-minor: ${{ inputs.minimum-major-minor }}
