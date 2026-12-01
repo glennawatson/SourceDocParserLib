@@ -25,7 +25,7 @@ runs:
   using: composite
   steps:
   - id: shared
-    uses: glennawatson/actions-common/.github/actions/dotnet-test@927f58aac5ffe9096108af8d10e48572c6dfc8f7 # main
+    uses: glennawatson/actions-common/.github/actions/dotnet-test@2125e79bf09dea49223118573fb75c24ea63a507 # main
     with:
       configuration: ${{ inputs.configuration }}
       src-folder: ${{ inputs.src-folder }}
