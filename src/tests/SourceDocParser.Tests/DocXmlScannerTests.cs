@@ -142,7 +142,7 @@ public class DocXmlScannerTests
         // whitespace; the XML spec does not.
         await Assert.That(DocXmlScanner.IsWhitespace('a')).IsFalse();
         await Assert.That(DocXmlScanner.IsWhitespace('\v')).IsFalse();
-        await Assert.That(DocXmlScanner.IsWhitespace(' ')).IsFalse();
+        await Assert.That(DocXmlScanner.IsWhitespace('\u00A0')).IsFalse();
     }
 
     /// <summary>A processing instruction is silently consumed and the scanner reports the trailing text token.</summary>
