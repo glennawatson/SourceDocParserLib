@@ -30,7 +30,7 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         minver-tag-prefix: 'v'
         minver-minimum-major-minor: '1.4'
@@ -38,13 +38,13 @@ jobs:
         stamp-version: 'false'
     - name: Compute release version
       id: ver
-      uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         bump: ${{ inputs.bump }}
         tag-prefix: 'v'
         push-tag: 'false'
     - name: Stamp release version
-      uses: glennawatson/actions-common/.github/actions/minver@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/minver@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         tag-prefix: 'v'
         minimum-major-minor: '1.4'
@@ -55,7 +55,7 @@ jobs:
       with:
         python-version: '3.x'
     - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-build@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         solution-file: SourceDocParserLib.slnx
     - name: Pack
@@ -82,7 +82,7 @@ jobs:
       CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
     steps:
     - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         stamp-version: false
         dotnet-versions: 11.0.x
@@ -92,7 +92,7 @@ jobs:
         name: unsigned-nuget
         path: signed
     - name: Sign packages with Certum SimplySign
-      uses: glennawatson/actions-common/.github/actions/simplysign@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/simplysign@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         packages-glob: 'signed/*.nupkg'
     - name: Upload signed packages
@@ -111,7 +111,7 @@ jobs:
       id-token: write
     steps:
     - name: Setup .NET
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+      uses: glennawatson/actions-common/.github/actions/dotnet-environment@b02765590dd7de874cf7373dac27b8d411f288d5 # main
       with:
         stamp-version: false
         dotnet-versions: 11.0.x
@@ -136,7 +136,7 @@ jobs:
     - publish
     permissions:
       contents: write
-    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@b02765590dd7de874cf7373dac27b8d411f288d5 # main
     with:
       version: ${{ needs.build.outputs.version }}
       tag: ${{ needs.build.outputs.tag }}
