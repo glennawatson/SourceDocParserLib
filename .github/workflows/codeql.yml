@@ -11,58 +11,14 @@ concurrency:
   group: codeql-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  analyze-csharp:
-    name: Analyze C#
-    runs-on: ubuntu-latest
+  codeql:
+    name: CodeQL
     permissions:
-      security-events: write
       contents: read
+      actions: read
       packages: read
-      actions: read
-    env:
-      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 1
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        fetch-depth: 0
-        fetch-tags: true
-    - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@804f9721db60cf942baca54589e93202bcf2ab1c # main
-      with:
-        minver-tag-prefix: 'v'
-        minver-minimum-major-minor: '1.4'
-        minver-auto-increment: 'minor'
-    - name: Initialize CodeQL
-      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-      with:
-        languages: csharp
-        build-mode: manual
-        queries: security-extended
-    - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@804f9721db60cf942baca54589e93202bcf2ab1c # main
-      with:
-        solution-file: SourceDocParserLib.slnx
-    - name: Perform CodeQL analysis
-      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-      with:
-        category: "/language:csharp"
-  analyze-actions:
-    name: Analyze GitHub Actions
-    runs-on: ubuntu-latest
-    permissions:
       security-events: write
-      contents: read
-      actions: read
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Initialize CodeQL
-      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-      with:
-        languages: actions
-        queries: security-extended
-    - name: Perform CodeQL analysis
-      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-      with:
-        category: "/language:actions"
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-codeql.yml@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+    with:
+      solutionFile: SourceDocParserLib.slnx
+      csharpRunsOn: ubuntu-latest

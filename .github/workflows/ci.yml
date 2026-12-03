@@ -11,32 +11,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
-    name: Build and test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    name: Build and test
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: write
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-setup-and-build.yml@fa2734ed6e2a7861ad8fdd23506b22ae6ac4e0bd # main
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      SNYK_ORG_ID: ${{ secrets.SNYK_ORG_ID }}
+    with:
+      solutionFile: SourceDocParserLib.slnx
+      minverTagPrefix: v
+      minverMinimumMajorMinor: '1.4'
+      minverAutoIncrement: minor
+      uploadCodecov: false
+      sonarExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
+      sonarCoverageExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
+      sonarCpdExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
+      sonarTestExclusions: '**/tests/**,**/benchmarks/**,**/tools/**'
+
+  # The branch ruleset requires only this check. It waits for every other job and fails when any of them failed or
+  # was cancelled, so skipped jobs count as passing and a new job needs no ruleset change.
+  ci-result:
+    name: ci-result
+    if: always()
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions: {}
     steps:
-    - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        fetch-depth: 0
-    - name: Setup Python
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.x'
-    - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@804f9721db60cf942baca54589e93202bcf2ab1c # main
-      with:
-        minver-tag-prefix: v
-        minver-minimum-major-minor: 1.4
-        minver-auto-increment: minor
-    - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@804f9721db60cf942baca54589e93202bcf2ab1c # main
-      with:
-        solution-file: SourceDocParserLib.slnx
-    - name: Test
-      uses: glennawatson/actions-common/.github/actions/dotnet-test@804f9721db60cf942baca54589e93202bcf2ab1c # main
-      with:
-        solution-file: SourceDocParserLib.slnx
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
