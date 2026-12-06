@@ -24,23 +24,27 @@ internal static class PackageSourceCredentialsReader
     /// <summary>The XML section name for package source credentials.</summary>
     private const string SectionName = "packageSourceCredentials";
 
-    /// <summary>The XML attribute name for the key.</summary>
-    private const string KeyAttributeName = "key";
+    /// <summary>The XML attribute carrying the entry identifier.</summary>
+    private const string EntryIdentifierAttribute = "key";
 
-    /// <summary>The XML attribute name for the value.</summary>
-    private const string ValueAttributeName = "value";
-
-    /// <summary>The key name for the username.</summary>
-    private const string UsernameKey = "Username";
-
-    /// <summary>The key name for the clear text password.</summary>
-    private const string ClearTextPasswordKey = "ClearTextPassword";
-
-    /// <summary>The key name for valid authentication types.</summary>
-    private const string ValidAuthenticationTypesKey = "ValidAuthenticationTypes";
+    /// <summary>The XML attribute carrying the entry payload.</summary>
+    private const string EntryPayloadAttribute = "value";
 
     /// <summary>Settings for the XML reader.</summary>
     private static readonly XmlReaderSettings _readerSettings = new() { Async = true, IgnoreComments = true, IgnoreWhitespace = true, DtdProcessing = DtdProcessing.Prohibit, };
+
+    /// <summary>Supported child entry names inside a NuGet package source element.</summary>
+    private enum NuGetEntryField
+    {
+        /// <summary>User identifier element.</summary>
+        Username = 0,
+
+        /// <summary>Plain-text credential element.</summary>
+        ClearTextPassword = 1,
+
+        /// <summary>Allowed protocol list element.</summary>
+        ValidAuthenticationTypes = 2,
+    }
 
     /// <summary>Reads all credential entries from the specified <paramref name="configPath"/>.</summary>
     /// <param name="configPath">The absolute path to a <c>nuget.config</c> file.</param>
@@ -93,10 +97,10 @@ internal static class PackageSourceCredentialsReader
 
         using var reader = XmlReader.Create(configStream, _readerSettings);
         var insideSection = false;
-        string? currentSourceKey = null;
-        string? username = null;
-        string? clearTextPassword = null;
-        string? validAuthTypes = null;
+        string? currentSource = null;
+        string? userField = null;
+        string? valueField = null;
+        string? modesField = null;
 
         while (await reader.ReadAsync().ConfigureAwait(false))
         {
@@ -110,7 +114,7 @@ internal static class PackageSourceCredentialsReader
 
             if (reader.NodeType == XmlNodeType.EndElement && reader.LocalName.Equals(SectionName, StringComparison.OrdinalIgnoreCase))
             {
-                FlushCurrent(result, ref currentSourceKey, ref username, ref clearTextPassword, ref validAuthTypes);
+                FlushCurrent(result, ref currentSource, ref userField, ref valueField, ref modesField);
                 insideSection = false;
                 continue;
             }
@@ -122,21 +126,21 @@ internal static class PackageSourceCredentialsReader
 
             switch (reader.NodeType)
             {
-                case XmlNodeType.Element when PackageSourceCredentialParser.IsCredentialChildElement(reader, currentSourceKey):
+                case XmlNodeType.Element when PackageSourceCredentialParser.IsCredentialChildElement(reader, currentSource):
                     {
-                        if (currentSourceKey is null)
+                        if (currentSource is null)
                         {
-                            currentSourceKey = PackageSourceCredentialParser.UnescapeSourceName(reader.LocalName);
+                            currentSource = PackageSourceCredentialParser.UnescapeSourceName(reader.LocalName);
                             continue;
                         }
 
-                        ApplyAddEntry(reader, ref username, ref clearTextPassword, ref validAuthTypes);
+                        ApplyAddEntry(reader, ref userField, ref valueField, ref modesField);
                         break;
                     }
 
-                case XmlNodeType.EndElement when currentSourceKey is not null && PackageSourceCredentialParser.IsSourceContainerEnd(reader, currentSourceKey):
+                case XmlNodeType.EndElement when currentSource is not null && PackageSourceCredentialParser.IsSourceContainerEnd(reader, currentSource):
                     {
-                        FlushCurrent(result, ref currentSourceKey, ref username, ref clearTextPassword, ref validAuthTypes);
+                        FlushCurrent(result, ref currentSource, ref userField, ref valueField, ref modesField);
                         break;
                     }
 
@@ -148,61 +152,61 @@ internal static class PackageSourceCredentialsReader
         return result;
     }
 
-    /// <summary>Reads one inner add element and updates the matching credential field.</summary>
+    /// <summary>Reads one inner add element and updates the matching entry accumulator.</summary>
     /// <param name="reader">The XML reader positioned on the add element.</param>
-    /// <param name="username">A reference to the username accumulator.</param>
-    /// <param name="clearTextPassword">A reference to the password accumulator.</param>
-    /// <param name="validAuthTypes">A reference to the auth types accumulator.</param>
-    private static void ApplyAddEntry(XmlReader reader, ref string? username, ref string? clearTextPassword, ref string? validAuthTypes)
+    /// <param name="userField">A reference to the user identifier accumulator.</param>
+    /// <param name="valueField">A reference to the credential payload accumulator.</param>
+    /// <param name="modesField">A reference to the allowed protocols accumulator.</param>
+    private static void ApplyAddEntry(XmlReader reader, ref string? userField, ref string? valueField, ref string? modesField)
     {
-        var key = reader.GetAttribute(KeyAttributeName);
-        var value = reader.GetAttribute(ValueAttributeName);
-        if (key is null || value is null)
+        var entryName = reader.GetAttribute(EntryIdentifierAttribute);
+        var rawPayload = reader.GetAttribute(EntryPayloadAttribute);
+        if (entryName is null || rawPayload is null)
         {
             return;
         }
 
-        if (UsernameKey.Equals(key, StringComparison.OrdinalIgnoreCase))
+        if (entryName.Equals(nameof(NuGetEntryField.Username), StringComparison.OrdinalIgnoreCase))
         {
-            username = PackageSourceCredentialParser.ExpandEnvironmentVariables(value);
+            userField = PackageSourceCredentialParser.ExpandEnvironmentVariables(rawPayload);
             return;
         }
 
-        if (ClearTextPasswordKey.Equals(key, StringComparison.OrdinalIgnoreCase))
+        if (entryName.Equals(nameof(NuGetEntryField.ClearTextPassword), StringComparison.OrdinalIgnoreCase))
         {
-            clearTextPassword = PackageSourceCredentialParser.ExpandEnvironmentVariables(value);
+            valueField = PackageSourceCredentialParser.ExpandEnvironmentVariables(rawPayload);
             return;
         }
 
-        if (!ValidAuthenticationTypesKey.Equals(key, StringComparison.OrdinalIgnoreCase))
+        if (!entryName.Equals(nameof(NuGetEntryField.ValidAuthenticationTypes), StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        validAuthTypes = PackageSourceCredentialParser.ExpandEnvironmentVariables(value);
+        modesField = PackageSourceCredentialParser.ExpandEnvironmentVariables(rawPayload);
     }
 
-    /// <summary>Persists the accumulated per-source credential into the result dictionary and resets the accumulators.</summary>
-    /// <param name="sink">The destination dictionary for credentials.</param>
-    /// <param name="currentSourceKey">The source key being closed. Reset to null.</param>
-    /// <param name="username">The username accumulator. Reset to null.</param>
-    /// <param name="clearTextPassword">The password accumulator. Reset to null.</param>
-    /// <param name="validAuthTypes">The auth-types accumulator. Reset to null.</param>
+    /// <summary>Persists the accumulated per-source entry into the result dictionary and resets the accumulators.</summary>
+    /// <param name="sink">The destination dictionary.</param>
+    /// <param name="currentSource">The source name being closed. Reset to null.</param>
+    /// <param name="userField">The user identifier accumulator. Reset to null.</param>
+    /// <param name="valueField">The payload accumulator. Reset to null.</param>
+    /// <param name="modesField">The allowed-protocols accumulator. Reset to null.</param>
     private static void FlushCurrent(
         Dictionary<string, PackageSourceCredential> sink,
-        ref string? currentSourceKey,
-        ref string? username,
-        ref string? clearTextPassword,
-        ref string? validAuthTypes)
+        ref string? currentSource,
+        ref string? userField,
+        ref string? valueField,
+        ref string? modesField)
     {
-        if (currentSourceKey is not null && username is not null && clearTextPassword is not null)
+        if (currentSource is not null && userField is not null && valueField is not null)
         {
-            sink[currentSourceKey] = new(currentSourceKey, username, clearTextPassword, validAuthTypes);
+            sink[currentSource] = new(currentSource, userField, valueField, modesField);
         }
 
-        currentSourceKey = null;
-        username = null;
-        clearTextPassword = null;
-        validAuthTypes = null;
+        currentSource = null;
+        userField = null;
+        valueField = null;
+        modesField = null;
     }
 }

@@ -11,7 +11,7 @@
   - `src/SourceDocParser.Docfx/` — docfx config-file shim. Reads + writes `docfx.json` shapes via `DocfxConfigReader` / `DocfxConfigWriter` (hand-written `JsonDocument` reader, `Utf8JsonWriter` writer; no source-gen serializer in the path). No emitter — that ships separately.
 - **Test projects:**
   - `src/tests/SourceDocParser.Tests/` — Pure unit tests (TUnit). Covers `TfmResolver`, `TypeMerger`, `XmlDocToMarkdown`, `DocfxConfigReader` round-trip, and `MetadataExtractor` argument validation through fake `IAssemblySource` / recording `IDocumentationEmitter` impls. Uses `Fixtures/nuget-packages.json` (slim debug config) and shares it with the integration tests via a `Link` reference.
-  - `src/tests/SourceDocParser.IntegrationTests/` — End-to-end pipeline test that fetches the slim fixture from nuget.org, walks it through the parser, and asserts catalog/page output. Plus `ZensicalRenderSmokeTests` which bootstraps a Python venv under `zensical/.venv` and runs `zensical build --strict` against the bundled mock site fixture.
+  - `src/tests/SourceDocParser.IntegrationTests/` - End-to-end pipeline, package restore, and SourceLink tests against published NuGet packages.
 
 ## Build
 
@@ -92,7 +92,7 @@ cat /tmp/sourcedocparser_coverage/Summary.txt
 
 `src/benchmarks/SourceDocParser.Benchmarks/` is a BenchmarkDotNet harness covering `MetadataExtractor.RunAsync` end-to-end against the slim debug NuGet fixture (3 owner-discovered packages, 19 TFM groups). The global setup runs one full fetch to warm the local NuGet cache, so per-iteration timings measure the walk + merge + emit pipeline without the network leg.
 
-The SourceDocParser benchmarks run paired .NET 10 and .NET 11 jobs using BenchmarkDotNet 0.16 preview. Both runtimes and a .NET 11 SDK must be installed. The external Docfx comparison uses an in-process job with BenchmarkDotNet 0.15.8 and compatible dependencies set through `VersionOverride` in its project file; select its runtime with `--framework net10.0` or `--framework net11.0`. Fixture TFM parameters describe the assemblies being parsed, independently of the runtime executing the parser. The standalone comparison runners use their single-pass output mode without arguments; pass `--filter '*'` to run their BenchmarkDotNet jobs.
+The SourceDocParser benchmarks run paired .NET 10 and .NET 11 jobs using BenchmarkDotNet 0.16 preview. Both runtimes and a .NET 11 SDK must be installed. Fixture TFM parameters describe the assemblies being parsed, independently of the runtime executing the parser.
 
 ```bash
 cd src
@@ -103,18 +103,6 @@ dotnet run --project benchmarks/SourceDocParser.Benchmarks/SourceDocParser.Bench
 # Filter to a single benchmark via the BenchmarkDotNet switcher
 dotnet run --project benchmarks/SourceDocParser.Benchmarks/SourceDocParser.Benchmarks.csproj --configuration Release --framework net10.0 -- --filter '*RunAsync*'
 ```
-
-### Zensical render-smoke
-
-`ZensicalRenderSmokeTests` runs the actual `zensical build --strict` against a bundled mock site (`tests/SourceDocParser.IntegrationTests/zensical/mock-site/`) so we catch Zensical/Material rendering bugs that pure-C# tests can't. Self-bootstrapping:
-
-1. On first run the test creates a Python virtualenv at `tests/SourceDocParser.IntegrationTests/zensical/.venv` via `python3 -m venv` (assumes `python3` is on PATH; gracefully skips otherwise).
-2. Installs `requirements.txt` (`zensical`, `pymdown-extensions`) into the venv.
-3. Writes a `.requirements-installed` marker; subsequent runs skip the install when the marker is newer than `requirements.txt`.
-4. Runs `zensical build --strict` from the venv against the mock site.
-5. Asserts a zero exit code; stdout/stderr surface in the failure message.
-
-The venv lives under the project so it's isolated from the user's system Python and gitignored (see `.gitignore` — `.venv/` excluded along with `site/`, `__pycache__/`, etc.).
 
 ## Code Style
 

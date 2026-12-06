@@ -34,12 +34,12 @@ public class CompilationLoaderResolverFallbackTests
     private const string DependencyTypeName = "FakeSplat.Marker";
 
     /// <summary>Explicit compile assets take precedence over a different version beside the root assembly.</summary>
-    /// <param name="key">The supplied assembly-name or filename key.</param>
+    /// <param name="assemblyIdentifier">The supplied assembly name or filename.</param>
     /// <returns>A task representing the test execution.</returns>
     [Test]
     [Arguments("FakeSplat")]
     [Arguments("FakeSplat.dll")]
-    public async Task LoadPrefersSelectedCompileAssetToAdjacentAssembly(string key)
+    public async Task LoadPrefersSelectedCompileAssetToAdjacentAssembly(string assemblyIdentifier)
     {
         using var temp = new TempDirectory();
         var primaryDir = MakeSubDir(temp.Path, Primary);
@@ -48,7 +48,7 @@ public class CompilationLoaderResolverFallbackTests
         var selected = EmitSyntheticDependency(FakeSplat, MakeSubDir(temp.Path, "selected"), LaterVersion);
         using var loader = new CompilationLoader();
 
-        var (compilation, _) = loader.Load(primary, SelectedReferences(key, selected));
+        var (compilation, _) = loader.Load(primary, SelectedReferences(assemblyIdentifier, selected));
         var dependency = compilation.GetTypeByMetadataName(DependencyTypeName);
 
         await Assert.That(dependency).IsNotNull();
@@ -370,13 +370,13 @@ public class CompilationLoaderResolverFallbackTests
     }
 
     /// <summary>Provides the selected dependency asset for a compilation.</summary>
-    /// <param name="key">The assembly name or filename.</param>
+    /// <param name="assemblyIdentifier">The assembly name or filename.</param>
     /// <param name="path">The selected compile asset.</param>
     /// <returns>The reference selection.</returns>
-    private static Dictionary<string, string> SelectedReferences(string key, string path)
+    private static Dictionary<string, string> SelectedReferences(string assemblyIdentifier, string path)
     {
         Dictionary<string, string> references = [with(StringComparer.Ordinal)];
-        references.Add(key, path);
+        references.Add(assemblyIdentifier, path);
         return references;
     }
 

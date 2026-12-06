@@ -104,7 +104,9 @@ public class NuGetInstallHelpersTests
     {
         var feed = new RecordingFeedHttpClient();
         var source = new PackageSource(NugetOrg, HttpsApiNugetOrgV3IndexJson);
-        var cache = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { [source.Key] = HttpsFlatExample, };
+        var cachedEndpoint = new Uri(HttpsFlatExample).AbsoluteUri;
+        Dictionary<string, string?> cache = [with(StringComparer.OrdinalIgnoreCase)];
+        cache[NugetOrg] = cachedEndpoint;
 
         var url = await NuGetInstallHelpers.GetFlatContainerUrlAsync(
             source,

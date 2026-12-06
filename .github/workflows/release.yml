@@ -50,10 +50,6 @@ jobs:
         minimum-major-minor: '1.4'
         auto-increment: 'minor'
         version-override: ${{ steps.ver.outputs.version }}
-    - name: Setup Python
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.x'
     - name: Build
       uses: glennawatson/actions-common/.github/actions/dotnet-build@61a44d161c3d00272b8f13a45b7a4c5042f5aa09 # main
       with:
