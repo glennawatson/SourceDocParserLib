@@ -6,7 +6,6 @@ using System.Text;
 using SourceDocParser.Docfx.Yaml;
 using SourceDocParser.Model;
 using SourceDocParser.TestHelpers;
-using YamlDotNet.RepresentationModel;
 
 namespace SourceDocParser.Docfx.Tests.Yaml;
 
@@ -85,13 +84,10 @@ public class DocfxSyntaxContentTests
 
         _ = sb.AppendSyntaxContent(attributes, RunMethodSignature, indent)
             .Append(indent).AppendLine("next: sibling");
-        var stream = new YamlStream();
-        using var reader = new StringReader(sb.ToString());
-        stream.Load(reader);
-        var root = (YamlMappingNode)stream.Documents[0].RootNode;
+        var root = TestYamlParser.ParseSingleDocument(sb.ToString());
 
-        await Assert.That(((YamlScalarNode)root["content"]).Value).IsEqualTo("[Serializable]\n[Obsolete]\npublic void Run()");
-        await Assert.That(((YamlScalarNode)root["next"]).Value).IsEqualTo("sibling");
+        await Assert.That(((TestYamlParser.Scalar)root["content"]).Value).IsEqualTo("[Serializable]\n[Obsolete]\npublic void Run()");
+        await Assert.That(((TestYamlParser.Scalar)root["next"]).Value).IsEqualTo("sibling");
     }
 
     /// <summary>End-to-end: a member with a surviving attribute renders the folded syntax block in its YAML page.</summary>
@@ -129,13 +125,10 @@ public class DocfxSyntaxContentTests
         await Assert.That(yaml).Contains("    [Obsolete]");
         await Assert.That(yaml).Contains("    public void Run()");
 
-        var stream = new YamlStream();
-        using var reader = new StringReader(yaml);
-        stream.Load(reader);
-        var root = (YamlMappingNode)stream.Documents[0].RootNode;
-        var items = (YamlSequenceNode)root["items"];
-        var memberItem = (YamlMappingNode)items.Children[1];
-        var syntax = (YamlMappingNode)memberItem["syntax"];
-        await Assert.That(((YamlScalarNode)syntax["content"]).Value).IsEqualTo("[Obsolete]\npublic void Run()");
+        var root = TestYamlParser.ParseSingleDocument(yaml);
+        var items = (TestYamlParser.Sequence)root["items"];
+        var memberItem = (TestYamlParser.Mapping)items.Children[1];
+        var syntax = (TestYamlParser.Mapping)memberItem["syntax"];
+        await Assert.That(((TestYamlParser.Scalar)syntax["content"]).Value).IsEqualTo("[Obsolete]\npublic void Run()");
     }
 }

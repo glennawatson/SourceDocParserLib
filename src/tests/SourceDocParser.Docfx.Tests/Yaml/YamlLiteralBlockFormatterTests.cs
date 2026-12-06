@@ -5,7 +5,6 @@
 using System.Text;
 using SourceDocParser.Docfx.Yaml;
 using SourceDocParser.TestHelpers;
-using YamlDotNet.RepresentationModel;
 
 namespace SourceDocParser.Docfx.Tests.Yaml;
 
@@ -32,11 +31,8 @@ public class YamlLiteralBlockFormatterTests
     {
         var builder = new StringBuilder();
         _ = YamlLiteralBlockFormatter.Format(builder, "  summary: ", value);
-        using var reader = new StringReader(builder.ToString());
-        var yaml = new YamlStream();
-        yaml.Load(reader);
-        var mapping = (YamlMappingNode)yaml.Documents[0].RootNode;
-        var scalar = (YamlScalarNode)mapping.Children[new YamlScalarNode("summary")];
+        var mapping = TestYamlParser.ParseSingleDocument(builder.ToString());
+        var scalar = (TestYamlParser.Scalar)mapping["summary"];
 
         await Assert.That(scalar.Value).IsEqualTo(value);
     }
