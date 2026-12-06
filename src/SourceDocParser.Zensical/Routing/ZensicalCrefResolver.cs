@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Collections.Frozen;
+using SourceDocParser.Model;
 using SourceDocParser.Zensical.Options;
 
 namespace SourceDocParser.Zensical.Routing;
@@ -27,7 +28,7 @@ namespace SourceDocParser.Zensical.Routing;
 /// </description></item>
 /// </list>
 /// </summary>
-[System.Diagnostics.DebuggerDisplay("ZensicalCrefResolver: {_emittedUids}")]
+[System.Diagnostics.DebuggerDisplay("ZensicalCrefResolver: {_microsoftLearnBaseUrl}")]
 public sealed class ZensicalCrefResolver : ICrefResolver
 {
     /// <summary>Length of the kind prefix and colon in a documentation UID.</summary>
@@ -42,10 +43,13 @@ public sealed class ZensicalCrefResolver : ICrefResolver
     /// <summary>The two namespace prefixes that map to Microsoft Learn rather than autorefs.</summary>
     private static readonly string[] _bclNamespacePrefixes = ["System", "Microsoft"];
 
-    /// <summary>UIDs the Zensical emitter is producing pages for; resolved as autoref.</summary>
-    private readonly FrozenSet<string> _emittedUids;
+    /// <summary>Frozen UID lookup retained for callers constructing the resolver through the legacy constructor.</summary>
+    private readonly FrozenSet<string>? _emittedUids;
 
-    /// <summary>Microsoft Learn base URL used for BCL types not in <see cref="_emittedUids"/>.</summary>
+    /// <summary>Ordinal hash-set UID lookup supplied by <see cref="GroupedApiMetadata"/>.</summary>
+    private readonly HashSet<string>? _documentedUids;
+
+    /// <summary>Microsoft Learn base URL used for BCL types not in the emitted set.</summary>
     private readonly string _microsoftLearnBaseUrl;
 
     /// <summary>Initializes a new instance of the <see cref="ZensicalCrefResolver"/> class.</summary>
@@ -56,6 +60,17 @@ public sealed class ZensicalCrefResolver : ICrefResolver
         ArgumentNullException.ThrowIfNull(emittedUids);
         ArgumentNullException.ThrowIfNull(options);
         _emittedUids = emittedUids;
+        _microsoftLearnBaseUrl = options.MicrosoftLearnBaseUrl;
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="ZensicalCrefResolver"/> class from a grouped UID hash set.</summary>
+    /// <param name="documentedUids">Ordinal set of documented symbol UIDs.</param>
+    /// <param name="options">Emitter options contributing the Microsoft Learn base URL.</param>
+    public ZensicalCrefResolver(HashSet<string> documentedUids, ZensicalEmitterOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(documentedUids);
+        ArgumentNullException.ThrowIfNull(options);
+        _documentedUids = documentedUids;
         _microsoftLearnBaseUrl = options.MicrosoftLearnBaseUrl;
     }
 
@@ -83,7 +98,7 @@ public sealed class ZensicalCrefResolver : ICrefResolver
         // arity backticks; the matching anchor on the target page
         // applies the same transform via PageFrontmatter.
         var canonicalUid = UidNormaliser.Normalise(uid);
-        if (_emittedUids.Contains(canonicalUid))
+        if (IsEmittedUid(canonicalUid))
         {
             return $"[{shortName}][{UidNormaliser.ToAutorefId(canonicalUid)}]";
         }
@@ -170,4 +185,12 @@ public sealed class ZensicalCrefResolver : ICrefResolver
         link = ComposeLearnLink(displayName, _microsoftLearnBaseUrl, bareName);
         return true;
     }
+
+    /// <summary>Checks whether <paramref name="canonicalUid"/> exists in whichever UID set backs this resolver.</summary>
+    /// <param name="canonicalUid">Normalised commentId UID.</param>
+    /// <returns><see langword="true"/> when the symbol is emitted locally; otherwise, <see langword="false"/>.</returns>
+    private bool IsEmittedUid(string canonicalUid) =>
+        _documentedUids is not null
+            ? _documentedUids.Contains(canonicalUid)
+            : _emittedUids!.Contains(canonicalUid);
 }

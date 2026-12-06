@@ -42,6 +42,9 @@ public sealed class DocfxCatalogIndexes
     /// <summary>Gets the empty index bundle -- used by callers that don't supply a catalog.</summary>
     public static DocfxCatalogIndexes Empty { get; } = new(CatalogIndexes.Empty);
 
+    /// <summary>Gets the baseline <see cref="object"/> member UIDs in bare docfx xrefmap form.</summary>
+    internal static string[] ObjectInheritedUids => _objectInheritedUids;
+
     /// <summary>
     /// Builds the indexes for <paramref name="types"/>, folding in
     /// the docfx <see cref="object"/> baseline. Returns the shared
@@ -53,7 +56,7 @@ public sealed class DocfxCatalogIndexes
     public static DocfxCatalogIndexes Build(ApiType[] types)
     {
         ArgumentNullException.ThrowIfNull(types);
-        return types is [] ? Empty : new(CatalogIndexes.Build(types, _objectInheritedUids));
+        return types.Length == 0 ? Empty : new(CatalogIndexes.Build(types, _objectInheritedUids));
     }
 
     /// <summary>Returns the derived-class list for <paramref name="uid"/>; the shared empty array when none.</summary>
@@ -73,4 +76,10 @@ public sealed class DocfxCatalogIndexes
     /// <returns>The inherited member uids.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public string[] GetInherited(string uid) => _core.GetInherited(uid);
+
+    /// <summary>Wraps a pre-built <see cref="CatalogIndexes"/> instance produced by <see cref="MetadataGrouper"/>.</summary>
+    /// <param name="core">Underlying core indexes.</param>
+    /// <returns>Wrapped docfx indexes.</returns>
+    internal static DocfxCatalogIndexes Wrap(CatalogIndexes core) =>
+        ReferenceEquals(core, CatalogIndexes.Empty) ? Empty : new(core);
 }

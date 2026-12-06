@@ -50,7 +50,8 @@ internal static class PageWriter
     /// <param name="path">Destination file path.</param>
     private static void EnsureDirectory(string path)
     {
-        if (Path.GetDirectoryName(path) is not { Length: > 0 } directory)
+        var directory = Path.GetDirectoryName(path);
+        if (string.IsNullOrEmpty(directory))
         {
             return;
         }

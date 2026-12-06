@@ -6,12 +6,37 @@ The output is plain mkdocs-Material Markdown. It works under either the `mkdocs`
 
 ## What it emits
 
-For each walked `ApiType`:
+`ZensicalEmitterOptions.Layout` selects the page granularity. `MemberPages` is the default so existing callers keep the same file tree.
 
-- `<package>/<Namespace>/<TypeName>.md` — the type page (summary, hierarchy mermaid diagram, applies-to, members table, enum values / delegate signature where applicable).
-- `<package>/<Namespace>/<TypeName>/<MemberName>.md` — one page per overload group (constructor / property / method / event / field / operator).
+| `ZensicalPageLayout` | Emitted Markdown files |
+| --- | --- |
+| `MemberPages` (default) | `<package>/index.md`, `<package>/<Namespace>/index.md`, `<package>/<Namespace>/<TypeName>.md`, and `<package>/<Namespace>/<TypeName>/<MemberName>.md` (one file per overload group). |
+| `MemberKindPages` | `<package>/index.md`, `<package>/<Namespace>/index.md`, `<package>/<Namespace>/<TypeName>.md`, and `<package>/<Namespace>/<TypeName>/<Kind>.md` (`Constructors.md`, `Properties.md`, `Methods.md`, `Events.md`, `Fields.md`, `Operators.md`). |
+| `TypePages` | `<package>/index.md`, `<package>/<Namespace>/index.md`, and `<package>/<Namespace>/<TypeName>.md` with all member details rendered inline on the type page. |
+| `NamespacePages` | `<package>/index.md` and `<package>/<Namespace>.md` with every type and member in that namespace rendered inline. |
+| `PackagePages` | `<package>/index.md` containing all namespaces, types, and members for that package on a single page. |
 
-`<package>` defaults to the type's assembly name. Configure `PackageRoutingRule`s to override the folder name (e.g. group several related assemblies under one folder) and to act as a walk filter (types from non-matching assemblies are skipped).
+`<package>` defaults to the type's assembly name. Configure `PackageRoutingRule`s to override the folder name (for example to group related assemblies under one folder) and to filter out non-matching assemblies.
+
+### Controlling page counts and inline member style
+
+Large libraries can exceed static-site build budgets when every overload group gets its own file. Three options on `ZensicalEmitterOptions` tune the page count:
+
+- `MinimumMembersForSeparatePages`: in `MemberPages` or `MemberKindPages`, types with fewer overload groups than this threshold keep their members inline on the type page instead of creating subpages.
+- `MaxPages`: optional ceiling such as `10_000`. `ZensicalPagePlanner.ResolveLayout` checks the exact page count before writing any files and steps down (`MemberPages` -> `MemberKindPages` -> `TypePages` -> `NamespacePages` -> `PackagePages`) until the output fits under `MaxPages`.
+- `InlineMemberStyle`: selects `ZensicalInlineMemberStyle.Expanded` (standard Markdown headings and sections) or `ZensicalInlineMemberStyle.Collapsible` (`??? note` blocks from `pymdownx.details` so dense pages stay compact).
+
+```csharp
+var options = ZensicalEmitterOptions.Default with
+{
+    Layout = ZensicalPageLayout.MemberKindPages,
+    InlineMemberStyle = ZensicalInlineMemberStyle.Collapsible,
+    MinimumMembersForSeparatePages = 4,
+    MaxPages = 10_000,
+};
+
+var emitter = new ZensicalDocumentationEmitter(options);
+```
 
 ## Cross-link routing
 

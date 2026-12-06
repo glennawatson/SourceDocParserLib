@@ -111,7 +111,7 @@ internal static class DotNetSdkLocator
     internal static IReadOnlyList<string> EnumeratePackRoots(in DotNetSdkLocatorInputs inputs)
     {
         var roots = EnumerateInstallRoots(inputs);
-        if (roots is [])
+        if (roots.Count == 0)
         {
             return [];
         }
@@ -189,17 +189,9 @@ internal static class DotNetSdkLocator
         for (var i = 0; i < entries.Length; i++)
         {
             var entry = entries[i];
-            try
+            if (File.Exists(Path.Combine(entry, executableName)))
             {
-                if (File.Exists(Path.Combine(entry, executableName)))
-                {
-                    return entry;
-                }
-            }
-            catch (ArgumentException)
-            {
-                // Malformed PATH entry (e.g. invalid characters on
-                // Windows). Skip rather than fail the whole probe.
+                return entry;
             }
         }
 

@@ -164,7 +164,7 @@ public sealed class XmlDocSource : IXmlDocSource
 
         // Self-closing form ends at the start tag's '>'; otherwise
         // walk to the matching </member>.
-        if (startTagSpan is [.., '/', _])
+        if (startTagSpan.EndsWith("/>", StringComparison.Ordinal))
         {
             return ScanStep.Record(memberId, elementStart, elementStart + startTagSpan.Length);
         }

@@ -144,7 +144,8 @@ internal static class PublicSurfaceProbe
             return GetFullNameLength(reader, reader.GetTypeDefinition(declaringTypeHandle)) + 1 + nameLength;
         }
 
-        return reader.GetString(type.Namespace) is [_, ..] ns
+        var ns = reader.GetString(type.Namespace);
+        return ns.Length > 0
             ? ns.Length + 1 + nameLength
             : nameLength;
     }
@@ -164,12 +165,16 @@ internal static class PublicSurfaceProbe
             destination[position] = '.';
             position++;
         }
-        else if (reader.GetString(type.Namespace) is [_, ..] ns)
+        else
         {
-            ns.AsSpan().CopyTo(destination);
-            position = ns.Length;
-            destination[position] = '.';
-            position++;
+            var ns = reader.GetString(type.Namespace);
+            if (ns.Length > 0)
+            {
+                ns.AsSpan().CopyTo(destination);
+                position = ns.Length;
+                destination[position] = '.';
+                position++;
+            }
         }
 
         var name = reader.GetString(type.Name);

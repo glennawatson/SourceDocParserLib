@@ -104,7 +104,7 @@ internal static class PackageGraphRestore
     /// <param name="assemblies">Documented root assemblies.</param>
     /// <returns>The root's package and dependency version metadata.</returns>
     /// <exception cref="InvalidDataException">NuGet supplied an incomplete package identity.</exception>
-    private static ApiPackageGraph ReadPackageGraph(LockFile assets, PackageIdentity root, NuGetFramework framework, string? runtimeIdentifier, string[] assemblies)
+    internal static ApiPackageGraph ReadPackageGraph(LockFile assets, PackageIdentity root, NuGetFramework framework, string? runtimeIdentifier, string[] assemblies)
     {
         var target = assets.GetTarget(framework, runtimeIdentifier ?? string.Empty);
         var dependencies = new List<ApiPackageDependency>(target?.Libraries.Count ?? 0);
@@ -138,7 +138,7 @@ internal static class PackageGraphRestore
     /// <param name="dependencies">Direct package constraints.</param>
     /// <param name="downloads">Reference-pack downloads.</param>
     /// <returns>The target passed to NuGet dependency and asset resolution.</returns>
-    private static TargetFrameworkInformation CreateTarget(NuGetFramework framework, string tfm, List<LibraryDependency> dependencies, List<DownloadDependency> downloads)
+    internal static TargetFrameworkInformation CreateTarget(NuGetFramework framework, string tfm, List<LibraryDependency> dependencies, List<DownloadDependency> downloads)
     {
         var fallback = framework.Framework is FrameworkConstants.FrameworkIdentifiers.NetCoreApp or FrameworkConstants.FrameworkIdentifiers.NetStandard
             && framework.Version.Major >= CompatibilityFallbackMajorVersion;

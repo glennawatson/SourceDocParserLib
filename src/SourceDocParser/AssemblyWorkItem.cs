@@ -13,4 +13,5 @@ namespace SourceDocParser;
 /// <param name="Owner">Owning TFM group (provides fallback index and loader).</param>
 /// <param name="AssemblyPath">Absolute path to the assembly to walk.</param>
 /// <param name="Context">Shared dependencies + result accumulators.</param>
-internal sealed record AssemblyWorkItem(TfmGroup Owner, string AssemblyPath, WalkContext Context);
+/// <param name="WorkIndex">Zero-based index in the flattened work-item batch.</param>
+internal sealed record AssemblyWorkItem(TfmGroup Owner, string AssemblyPath, WalkContext Context, int WorkIndex = 0);

@@ -59,7 +59,7 @@ internal static class ZensicalMemberDisplayName
     /// <returns>The display-name array.</returns>
     private static string[] ParameterTypeNames(ApiParameter[] parameters)
     {
-        if (parameters is [])
+        if (parameters.Length == 0)
         {
             return [];
         }

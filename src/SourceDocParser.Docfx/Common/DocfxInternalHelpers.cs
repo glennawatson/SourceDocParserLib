@@ -131,16 +131,10 @@ internal static class DocfxInternalHelpers
     /// <summary>Detects content entries previously injected by the config writer.</summary>
     /// <param name="entry">A build content entry from the template.</param>
     /// <returns>True if the entry was previously injected.</returns>
-    internal static bool IsInjectedPlatformEntry(DocfxBuildContent entry)
-    {
-        if (entry.Files is not [var firstFile, ..])
-        {
-            return false;
-        }
-
-        return firstFile.StartsWith("api-", StringComparison.Ordinal)
-            && !firstFile.StartsWith("api/", StringComparison.Ordinal);
-    }
+    internal static bool IsInjectedPlatformEntry(DocfxBuildContent entry) =>
+        entry.Files is { Length: > 0 } files
+        && files[0].StartsWith("api-", StringComparison.Ordinal)
+        && !files[0].StartsWith("api/", StringComparison.Ordinal);
 
     /// <summary>Sanitises a UID into a filesystem-safe stem with an early return for strings that need no substitutions.</summary>
     /// <param name="value">UID or full name to sanitise.</param>

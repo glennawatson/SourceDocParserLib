@@ -68,7 +68,7 @@ internal static class SymbolWalkerHelpers
         {
             var iface = type.AllInterfaces[i];
             if (iface is { Name: "IUnion", ContainingNamespace: { Name: "CompilerServices", ContainingNamespace.Name: "Runtime" } }
-                && iface.ContainingNamespace.ContainingNamespace.ContainingNamespace?.Name == "System")
+                && iface.ContainingNamespace.ContainingNamespace.ContainingNamespace.Name == "System")
             {
                 return true;
             }
@@ -170,14 +170,21 @@ internal static class SymbolWalkerHelpers
         string s => $"\"{s}\"",
         char c => $"'{c}'",
         bool b => b ? "true" : "false",
-        _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null",
+        _ => Convert.ToString(value, CultureInfo.InvariantCulture)!,
     };
 
-    /// <summary>Cache-miss factory for <see cref="TypeReferenceCache.GetOrAdd"/>.</summary>
+    /// <summary>Returns the symbol's documentation comment ID, or <see cref="string.Empty"/> when null or unavailable.</summary>
+    /// <param name="symbol">Symbol to inspect.</param>
+    /// <returns>The documentation comment ID or empty string.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static string GetCommentId(ISymbol? symbol) =>
+        symbol?.GetDocumentationCommentId() ?? string.Empty;
+
+    /// <summary>Cache-miss factory for <see cref="TypeReferenceCache.GetOrAdd(ITypeSymbol)"/>.</summary>
     /// <param name="symbol">Type symbol the cache is building a reference for.</param>
     /// <returns>A new API type reference.</returns>
     internal static ApiTypeReference BuildReference(ITypeSymbol symbol) =>
-        new(symbol.ToDisplayString(_displayFormat), symbol.GetDocumentationCommentId() ?? string.Empty);
+        new(symbol.ToDisplayString(_displayFormat), GetCommentId(symbol));
 
     /// <summary>
     /// Builds the base-type reference, filtering out noise base types
@@ -199,7 +206,7 @@ internal static class SymbolWalkerHelpers
             or SpecialType.System_ValueType
             or SpecialType.System_Enum
             or SpecialType.System_MulticastDelegate
-            or SpecialType.System_Delegate ? null : cache.GetOrAdd(baseType, BuildReference);
+            or SpecialType.System_Delegate ? null : cache.GetOrAdd(baseType);
     }
 
     /// <summary>
@@ -220,7 +227,7 @@ internal static class SymbolWalkerHelpers
         for (var i = 0; i < type.Interfaces.Length; i++)
         {
             var iface = type.Interfaces[i];
-            refs[i] = cache.GetOrAdd(iface, BuildReference);
+            refs[i] = cache.GetOrAdd(iface);
         }
 
         return refs;
@@ -295,7 +302,7 @@ internal static class SymbolWalkerHelpers
 
             values.Add(new(
                 Name: field.Name,
-                Uid: field.GetDocumentationCommentId() ?? string.Empty,
+                Uid: GetCommentId(field),
                 Value: FormatLiteral(field.ConstantValue),
                 Documentation: context.Docs.Resolve(field),
                 SourceUrl: context.SourceLinks.Resolve(field)));
@@ -355,7 +362,7 @@ internal static class SymbolWalkerHelpers
             var p = parameters[i];
             result[i] = new(
                 Name: p.Name,
-                Type: typeRefs.GetOrAdd(p.Type, BuildReference),
+                Type: typeRefs.GetOrAdd(p.Type),
                 IsOptional: p.IsOptional,
                 IsParams: p.IsParams,
                 IsIn: p.RefKind is RefKind.In or RefKind.RefReadOnlyParameter,
@@ -400,8 +407,8 @@ internal static class SymbolWalkerHelpers
     internal static ApiTypeReference? BuildReturnTypeReference(ISymbol member, TypeReferenceCache typeRefs) => member switch
     {
         IMethodSymbol { ReturnsVoid: true } => null,
-        IMethodSymbol m => typeRefs.GetOrAdd(m.ReturnType, BuildReference),
-        IPropertySymbol p => typeRefs.GetOrAdd(p.Type, BuildReference),
+        IMethodSymbol m => typeRefs.GetOrAdd(m.ReturnType),
+        IPropertySymbol p => typeRefs.GetOrAdd(p.Type),
         _ => null,
     };
 
@@ -422,7 +429,7 @@ internal static class SymbolWalkerHelpers
     {
         if (SymbolEqualityComparer.Default.Equals(candidate.BaseType, unionBase))
         {
-            cases.Add(cache.GetOrAdd(candidate, BuildReference));
+            cases.Add(cache.GetOrAdd(candidate));
         }
 
         var nestedTypes = candidate.GetTypeMembers();

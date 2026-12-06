@@ -26,7 +26,8 @@ namespace SourceDocParser.Docfx.Yaml;
 /// at two spaces per level, and builder helpers return the same builder
 /// so emit sequences read top-to-bottom as fluent chains.
 /// </remarks>
-public sealed class DocfxYamlEmitter : IDocumentationEmitter
+[System.Diagnostics.DebuggerDisplay("DocfxYamlEmitter: {_options}")]
+public sealed class DocfxYamlEmitter : IGroupedDocumentationEmitter
 {
     /// <summary>
     /// Initial StringBuilder capacity per page. ~4 KB matches a typical
@@ -47,11 +48,32 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
     /// <summary>Default converter shared by the converter-less overloads.</summary>
     private static readonly XmlDocToMarkdown _defaultConverter = new(DocfxCrefResolver.Instance);
 
+    /// <summary>Emitter configuration options.</summary>
+    private readonly DocfxEmitterOptions _options;
+
+    /// <summary>Initializes a new instance of the <see cref="DocfxYamlEmitter"/> class with default options.</summary>
+    public DocfxYamlEmitter()
+        : this(DocfxEmitterOptions.Default)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="DocfxYamlEmitter"/> class.</summary>
+    /// <param name="options">Scoping, obsoletion, and namespace-page options.</param>
+    public DocfxYamlEmitter(DocfxEmitterOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _options = options;
+    }
+
     /// <summary>Gets docfx's YamlMime header for ManagedReference pages.</summary>
     public static string YamlMimeHeader { get; } = "### YamlMime:ManagedReference";
 
     /// <summary>Gets the file extension docfx expects for ManagedReference pages.</summary>
     public static string FileExtension { get; } = ".yml";
+
+    /// <inheritdoc />
+    public MetadataGroupingOptions GroupingOptions =>
+        _options.ToGroupingOptions(DocfxCatalogIndexes.ObjectInheritedUids);
 
     /// <summary>
     /// Renders a single docfx ManagedReference page as a YAML string --
@@ -119,7 +141,7 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
     public static string PathFor(ApiType type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        var stem = type.Uid is [_, ..] ? CommentIdPrefix.Strip(type.Uid) : type.FullName;
+        var stem = type.Uid.Length > 0 ? CommentIdPrefix.Strip(type.Uid) : type.FullName;
         return DocfxInternalHelpers.SanitiseFileStem(stem) + FileExtension;
     }
 
@@ -129,47 +151,28 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
         EmitAsync(types, sink, CancellationToken.None);
 
     /// <inheritdoc />
-    public async Task<int> EmitAsync(ApiType[] types, IPageSink sink, CancellationToken cancellationToken)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task<int> EmitAsync(ApiType[] types, IPageSink sink, CancellationToken cancellationToken) =>
+        EmitAsync(types, [], sink, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<int> EmitAsync(ApiType[] types, ApiPackageGraph[] packages, IPageSink sink, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(packages);
         ArgumentNullException.ThrowIfNull(sink);
 
-        var internalUids = BuildInternalUidSet(types);
-        var indexes = DocfxCatalogIndexes.Build(types);
-        var converter = new XmlDocToMarkdown(DocfxCrefResolver.Instance);
-        var pages = 0;
-        for (var i = 0; i < types.Length; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
+        var grouped = MetadataGrouper.Instance.Group(types, packages, GroupingOptions);
+        return EmitGroupedAsync(grouped, sink, cancellationToken);
+    }
 
-            var type = types[i];
-            if (CompilerGeneratedNames.IsCompilerGenerated(type.Name))
-            {
-                continue;
-            }
+    /// <inheritdoc />
+    public Task<int> EmitGroupedAsync(GroupedApiMetadata metadata, IPageSink sink, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentNullException.ThrowIfNull(sink);
 
-            using var rental = PageBuilderPool.Rent(InitialPageCapacity);
-            BuildPage(rental.Builder, type, internalUids, indexes, converter);
-            await sink.WritePageAsync(PathFor(type), rental.Builder, cancellationToken).ConfigureAwait(false);
-            pages++;
-        }
-
-        // Namespace pages: docfx emits one Namespace.yml per namespace
-        // listing every type in it as children. Required so xrefmap
-        // builds can resolve N: commentIds and the navigation tree
-        // shows the namespace nodes.
-        var namespacePages = DocfxNamespacePages.BuildNamespacePages(types);
-        for (var i = 0; i < namespacePages.Length; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var page = namespacePages[i];
-            using var namespaceRental = PageBuilderPool.Rent(DocfxNamespacePages.InitialPageCapacity);
-            DocfxNamespacePages.BuildPage(namespaceRental.Builder, in page);
-            await sink.WritePageAsync(DocfxNamespacePages.PathFor(page.Namespace), namespaceRental.Builder, cancellationToken).ConfigureAwait(false);
-            pages++;
-        }
-
-        return pages;
+        return EmitGroupedInternalAsync(metadata, _options.EmitNamespacePages, sink, cancellationToken);
     }
 
     /// <summary>
@@ -203,7 +206,7 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
         }
 
         var members = MembersOf(type);
-        if (members is [_, ..])
+        if (members is { Length: > 0 })
         {
             for (var i = 0; i < members.Length; i++)
             {
@@ -254,9 +257,9 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
                 continue;
             }
 
-            if (type.Uid is [_, ..] uid)
+            if (type.Uid.Length > 0)
             {
-                _ = set.Add(uid);
+                _ = set.Add(type.Uid);
             }
         }
 
@@ -376,7 +379,7 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
     /// <param name="reference">Candidate to add.</param>
     private static void AddReference(List<ApiTypeReference> references, HashSet<string> seen, ApiTypeReference reference)
     {
-        var key = reference.Uid is [_, ..] uid ? uid : reference.DisplayName;
+        var key = reference.Uid.Length > 0 ? reference.Uid : reference.DisplayName;
         if (!seen.Add(key))
         {
             return;
@@ -403,5 +406,52 @@ public sealed class DocfxYamlEmitter : IDocumentationEmitter
             .AppendTypeItem(type, indexes, converter)
             .AppendMemberItems(type, converter)
             .AppendPageReferences(CollectReferences(type), internalUids);
+    }
+
+    /// <summary>Streams ManagedReference YAML type pages and optional namespace pages for <paramref name="metadata"/>.</summary>
+    /// <param name="metadata">Pre-grouped API metadata.</param>
+    /// <param name="emitNamespacePages">Whether to emit <c>Namespace.yml</c> files.</param>
+    /// <param name="sink">Destination sink.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Total YAML pages written.</returns>
+    private static async Task<int> EmitGroupedInternalAsync(
+        GroupedApiMetadata metadata,
+        bool emitNamespacePages,
+        IPageSink sink,
+        CancellationToken cancellationToken)
+    {
+        var includedTypes = metadata.IncludedTypes;
+        var internalUids = BuildInternalUidSet(includedTypes);
+        var indexes = DocfxCatalogIndexes.Wrap(metadata.Indexes);
+        var converter = new XmlDocToMarkdown(DocfxCrefResolver.Instance);
+        var pages = 0;
+
+        for (var i = 0; i < includedTypes.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var type = includedTypes[i];
+            using var rental = PageBuilderPool.Rent(InitialPageCapacity);
+            BuildPage(rental.Builder, type, internalUids, indexes, converter);
+            await sink.WritePageAsync(PathFor(type), rental.Builder, cancellationToken).ConfigureAwait(false);
+            pages++;
+        }
+
+        if (!emitNamespacePages)
+        {
+            return pages;
+        }
+
+        var namespacePages = DocfxNamespacePages.BuildNamespacePages(includedTypes);
+        for (var i = 0; i < namespacePages.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = namespacePages[i];
+            using var namespaceRental = PageBuilderPool.Rent(DocfxNamespacePages.InitialPageCapacity);
+            DocfxNamespacePages.BuildPage(namespaceRental.Builder, in page);
+            await sink.WritePageAsync(DocfxNamespacePages.PathFor(page.Namespace), namespaceRental.Builder, cancellationToken).ConfigureAwait(false);
+            pages++;
+        }
+
+        return pages;
     }
 }

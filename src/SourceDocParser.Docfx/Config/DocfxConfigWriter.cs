@@ -65,8 +65,8 @@ public static partial class DocfxConfigWriter
         LogDiscoveredLibTfms(logger, libTfms);
         LogDiscoveredRefsTfms(logger, refsTfms);
 
-        var template = ReadTemplate();
-        var sharedExtra = ExtractSharedMetadataExtras(template.Metadata is [var firstMetadata, ..] ? firstMetadata : null);
+        var template = ReadTemplate(TemplateResourceName);
+        var sharedExtra = ExtractSharedMetadataExtras(template.Metadata[0]);
         var metadataContext = new MetadataEntryBuildContext(libDir, refsDir, refsTfms, refDllNameCache, sharedExtra, logger);
         var (entries, orderedPlatforms) = BuildMetadataEntries(libTfms, metadataContext);
 
@@ -80,15 +80,16 @@ public static partial class DocfxConfigWriter
         return outputPath;
     }
 
-    /// <summary>Reads and parses the docfx template embedded in this assembly via <see cref="DocfxConfigReader"/>.</summary>
+    /// <summary>Reads and parses an embedded docfx template resource via <see cref="DocfxConfigReader"/>.</summary>
+    /// <param name="resourceName">Logical manifest resource name.</param>
     /// <returns>The parsed template configuration.</returns>
     /// <exception cref="InvalidOperationException">When the resource is missing.</exception>
-    private static DocfxConfig ReadTemplate()
+    internal static DocfxConfig ReadTemplate(string resourceName)
     {
         var assembly = typeof(DocfxConfigWriter).Assembly;
-        using var stream = assembly.GetManifestResourceStream(TemplateResourceName)
+        using var stream = assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException(
-                $"Embedded docfx template '{TemplateResourceName}' not found in {assembly.FullName}");
+                $"Embedded docfx template '{resourceName}' not found in {assembly.FullName}");
 
         return DocfxConfigReader.Read(stream);
     }
@@ -100,7 +101,7 @@ public static partial class DocfxConfigWriter
     /// </summary>
     /// <param name="templateEntry">First metadata entry from the template, if any.</param>
     /// <returns>A copy of the extension data, or <see langword="null"/> when nothing remains to preserve.</returns>
-    private static Dictionary<string, JsonElement>? ExtractSharedMetadataExtras(DocfxMetadataEntry? templateEntry)
+    internal static Dictionary<string, JsonElement>? ExtractSharedMetadataExtras(DocfxMetadataEntry? templateEntry)
     {
         if (templateEntry?.Extra is not { Count: > 0 } extra)
         {

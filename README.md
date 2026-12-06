@@ -102,8 +102,8 @@ Console.WriteLine($"Emitted {result.PagesEmitted} pages across {result.Canonical
 ### Streaming pages instead of writing to disk
 
 `CallbackPageSink` invokes a `(string relativePath, byte[] utf8Bytes)`
-callback per page — useful when piping the output into another pipeline
-(e.g. an in-memory render queue) without staging anything on disk:
+callback per page. This lets you pipe the output into another async stage
+without writing temporary files to disk:
 
 ```csharp
 var sink = new CallbackPageSink((relativePath, bytes) =>
@@ -115,7 +115,60 @@ await new MetadataExtractor().RunAsync(source, sink, emitter, logger);
 ```
 
 The bytes are encoded once into a freshly-allocated `byte[]` so the callback
-owns them outright — safe to retain, no array-pool ties.
+owns them outright.
+
+### Decoupled reading, grouping, and page layouts
+
+You can run each stage of the pipeline separately when you want to inspect
+metadata, group it once, or emit multiple formats from the same walk:
+
+1. **Read** assemblies with `IMetadataReader` (`AssemblyMetadataReader`).
+2. **Group** types, namespaces, packages, member categories, and overloads with
+   `IMetadataGrouper` (`MetadataGrouper` and `MetadataGroupingOptions`).
+3. **Emit** grouped metadata with any `IGroupedDocumentationEmitter`
+   (`ZensicalDocumentationEmitter` or `DocfxYamlEmitter`).
+
+```csharp
+using SourceDocParser;
+using SourceDocParser.Model;
+using SourceDocParser.Zensical;
+using SourceDocParser.Zensical.Options;
+
+var readResult = await new AssemblyMetadataReader().ReadAsync(source, logger);
+var grouped = new MetadataGrouper().Group(
+    readResult.Types,
+    readResult.Packages,
+    MetadataGroupingOptions.Default);
+
+var zensicalOptions = ZensicalEmitterOptions.Default with
+{
+    Layout = ZensicalPageLayout.MemberKindPages,
+    InlineMemberStyle = ZensicalInlineMemberStyle.Collapsible,
+    MinimumMembersForSeparatePages = 3,
+    MaxPages = 10_000,
+};
+
+var plannedCount = ZensicalPagePlanner.EstimatePageCount(grouped, zensicalOptions);
+await new ZensicalDocumentationEmitter(zensicalOptions).EmitGroupedAsync(
+    grouped,
+    new FilePageSink("/path/to/markdown-output"));
+```
+
+`ZensicalPageLayout` controls how many Markdown files are produced:
+
+| Layout | Output structure |
+|---|---|
+| `MemberPages` (default) | One page per type plus one page per member overload group. Preserves the classic multi-page layout. |
+| `MemberKindPages` | One page per type plus up to one page per member category (`Constructors.md`, `Properties.md`, `Methods.md`, and similar). |
+| `TypePages` | One self-contained page per type with all members rendered inline. |
+| `NamespacePages` | One page per namespace with all types and members rendered inline, plus package index pages. |
+| `PackagePages` | One consolidated reference page per package or assembly. |
+
+Set `MaxPages` (for example `10_000`) to stay within static-site page limits.
+`ZensicalPagePlanner` estimates the exact page count up front and steps to the
+first coarser layout that fits within your budget. `DocfxYamlEmitter` also
+accepts `DocfxEmitterOptions` (`SplitNamespaceFiles`) to emit either per-type
+YAML files or consolidated per-namespace YAML files.
 
 ### Package roots and references
 

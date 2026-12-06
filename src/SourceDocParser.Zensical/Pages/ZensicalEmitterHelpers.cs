@@ -209,19 +209,6 @@ internal static class ZensicalEmitterHelpers
             });
     }
 
-    /// <summary>
-    /// Tests whether a metadata member name is a compiler-generated
-    /// artefact that shouldn't surface as a doc page. Mirrors the docfx
-    /// heuristic: any name containing an angle bracket is a mangled
-    /// identifier (display classes, async/iterator state machines,
-    /// anonymous types, lambda closures, backing fields, the
-    /// record <c>&lt;Clone&gt;$</c> method).
-    /// </summary>
-    /// <param name="symbolName">The symbol's metadata name.</param>
-    /// <returns>True when the symbol should be skipped.</returns>
-    internal static bool IsCompilerGeneratedMemberName(string symbolName) =>
-        symbolName.AsSpan().IndexOfAny('<', '>') >= 0;
-
     /// <summary>Sanitises a string for safe use in a file name.</summary>
     /// <param name="name">Source text.</param>
     /// <returns>The sanitised name.</returns>
@@ -356,7 +343,7 @@ internal static class ZensicalEmitterHelpers
     /// <returns>The flattened summary.</returns>
     internal static string FirstParagraphAsSingleLine(string summary, bool escapePipes)
     {
-        if (summary is not [_, ..])
+        if (summary.Length == 0)
         {
             return string.Empty;
         }
@@ -536,14 +523,14 @@ internal static class ZensicalEmitterHelpers
         private const string GlobalNamespaceFolder = "_global/";
 
         /// <summary>Gets the rendered length including the trailing slash.</summary>
-        public int Length => NamespaceName is [] ? GlobalNamespaceFolder.Length : NamespaceName.Length + 1;
+        public int Length => NamespaceName.Length == 0 ? GlobalNamespaceFolder.Length : NamespaceName.Length + 1;
 
         /// <summary>Writes the namespace prefix into <paramref name="dest"/>.</summary>
         /// <param name="dest">Destination span.</param>
         /// <returns>Characters written.</returns>
         public int WriteTo(in Span<char> dest)
         {
-            if (NamespaceName is [])
+            if (NamespaceName.Length == 0)
             {
                 GlobalNamespaceFolder.AsSpan().CopyTo(dest);
                 return GlobalNamespaceFolder.Length;

@@ -233,7 +233,7 @@ internal static class RestoredPackageAssets
             {
                 var firstRead = first.ReadAtLeast(firstBlock, ComparisonBlockSize, throwOnEndOfStream: false);
                 var secondRead = second.ReadAtLeast(secondBlock, ComparisonBlockSize, throwOnEndOfStream: false);
-                if (firstRead != secondRead || !firstBlock[..firstRead].SequenceEqual(secondBlock[..secondRead]))
+                if (!firstBlock[..firstRead].SequenceEqual(secondBlock[..secondRead]))
                 {
                     return false;
                 }

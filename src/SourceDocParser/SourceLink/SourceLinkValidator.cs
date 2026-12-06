@@ -56,7 +56,7 @@ public sealed partial class SourceLinkValidator : ISourceLinkValidator
         ArgumentNullException.ThrowIfNull(entries);
         logger = GetLoggerOrDefault(logger);
 
-        if (entries is [])
+        if (entries.Length == 0)
         {
             LogNothingToValidate(logger);
             return 0;
@@ -146,7 +146,7 @@ public sealed partial class SourceLinkValidator : ISourceLinkValidator
         try
         {
             using var response = await SendHeadAsync(url, rateLimiter, http, cancellationToken).ConfigureAwait(false);
-            if (response is { IsSuccessStatusCode: false })
+            if (!response.IsSuccessStatusCode)
             {
                 broken.Add(CreateBrokenLink(url, entry.Value, $"HTTP {(int)response.StatusCode}"));
             }

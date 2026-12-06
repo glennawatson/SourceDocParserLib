@@ -67,7 +67,7 @@ internal static class KnownFrameworkPackageMap
         var ordered = new List<string>();
         foreach (var refName in unresolvedRefs)
         {
-            if (refName is not [_, ..])
+            if (string.IsNullOrEmpty(refName))
             {
                 continue;
             }

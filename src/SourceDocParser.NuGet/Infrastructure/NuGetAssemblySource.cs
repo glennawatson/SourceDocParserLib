@@ -107,7 +107,7 @@ public sealed class NuGetAssemblySource : IAssemblySource, IDisposable
             return;
         }
 
-        (_fetcher as IDisposable)?.Dispose();
+        ((IDisposable)_fetcher).Dispose();
     }
 
     /// <summary>Fetches the configured packages when needed, then discovers the extracted assemblies.</summary>
@@ -234,7 +234,7 @@ public sealed class NuGetAssemblySource : IAssemblySource, IDisposable
     internal static string[] BuildPrimaryPrefixes(PackageConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        if (config.AdditionalPackages is not [_, ..])
+        if (config.AdditionalPackages.Length is 0)
         {
             return [];
         }
@@ -261,7 +261,7 @@ public sealed class NuGetAssemblySource : IAssemblySource, IDisposable
     internal static string[] BuildPrimaryPrefixesFromIds(string[] ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        if (ids is [])
+        if (ids.Length is 0)
         {
             return [];
         }
@@ -269,7 +269,7 @@ public sealed class NuGetAssemblySource : IAssemblySource, IDisposable
         var valid = 0;
         for (var i = 0; i < ids.Length; i++)
         {
-            if (ids[i] is { Length: > 0 })
+            if (!string.IsNullOrEmpty(ids[i]))
             {
                 valid++;
             }
@@ -285,7 +285,7 @@ public sealed class NuGetAssemblySource : IAssemblySource, IDisposable
         for (var i = 0; i < ids.Length; i++)
         {
             var id = ids[i];
-            if (id is not [_, ..])
+            if (string.IsNullOrEmpty(id))
             {
                 continue;
             }
@@ -364,7 +364,7 @@ public sealed class NuGetAssemblySource : IAssemblySource, IDisposable
     {
         ArgumentNullException.ThrowIfNull(dllNameWithoutExt);
         ArgumentNullException.ThrowIfNull(primaryPrefixes);
-        if (primaryPrefixes is not [_, ..])
+        if (primaryPrefixes.Length is 0)
         {
             return true;
         }

@@ -69,6 +69,7 @@ internal sealed class XmlDocumentationCache : IDisposable
     /// <param name="assemblyPath">The exact assembly asset path, including its package version and framework.</param>
     /// <param name="logger">Destination for documentation load diagnostics.</param>
     /// <returns>The assembly's documentation, or null when it is missing or unreadable.</returns>
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Thin IO/race wrapper around GetCore; GetCore is tested directly.")]
     internal DocumentationProvider? Get(string assemblyPath, ILogger logger)
     {
         try
@@ -85,7 +86,7 @@ internal sealed class XmlDocumentationCache : IDisposable
     /// <param name="assemblyPath">Assembly whose XML documentation is needed.</param>
     /// <param name="logger">Destination for documentation load diagnostics.</param>
     /// <returns>The current documentation provider, or null when loading fails.</returns>
-    private DocumentationProvider? GetCore(string assemblyPath, ILogger logger)
+    internal DocumentationProvider? GetCore(string assemblyPath, ILogger logger)
     {
         var xmlPath = Path.ChangeExtension(assemblyPath, ".xml");
         var file = new FileInfo(xmlPath);

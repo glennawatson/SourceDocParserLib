@@ -45,6 +45,27 @@ public static class TypeMerger
         return merged;
     }
 
+    /// <summary>Merges a span of per-TFM catalogs into a single ordered list of canonical types.</summary>
+    /// <param name="catalogs">Per-TFM catalogs to merge.</param>
+    /// <returns>A sorted array of canonical <see cref="ApiType"/>s.</returns>
+    public static ApiType[] MergeCatalogs(in ReadOnlySpan<ApiCatalog> catalogs)
+    {
+        if (catalogs is [])
+        {
+            return [];
+        }
+
+        var byUid = new Dictionary<string, Bucket>(InitialBucketCapacity, StringComparer.Ordinal);
+        for (var catalogIndex = 0; catalogIndex < catalogs.Length; catalogIndex++)
+        {
+            AddCatalogVariants(catalogs[catalogIndex], byUid);
+        }
+
+        var merged = BuildMergedTypes(byUid);
+        Array.Sort(merged, static (a, b) => string.CompareOrdinal(a.FullName, b.FullName));
+        return merged;
+    }
+
     /// <summary>Adds one catalog's types into the per-UID merge buckets.</summary>
     /// <param name="catalog">The catalog to fold into the merge state.</param>
     /// <param name="byUid">Bucket storage keyed by UID.</param>
@@ -59,7 +80,7 @@ public static class TypeMerger
         {
             var type = types[typeIndex];
             var uid = type.Uid;
-            if (uid is [])
+            if (uid.Length == 0)
             {
                 continue;
             }

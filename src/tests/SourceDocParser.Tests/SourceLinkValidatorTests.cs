@@ -218,6 +218,21 @@ public sealed class SourceLinkValidatorTests
         await Assert.That(handler.Requests.Count).IsEqualTo(0);
     }
 
+    /// <summary>Default system time provider is used when <c>timeProvider</c> is omitted on retry.</summary>
+    /// <param name="cancellationToken">Test cancellation token.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task SendHeadAsyncUsesSystemTimeProviderWhenOmitted(CancellationToken cancellationToken)
+    {
+        await using var limiter = CreateLimiter();
+        using var handler = new RecordingHandler(1, HttpStatusCode.OK);
+        using var http = new HttpClient(handler);
+
+        using var response = await SourceLinkValidator.SendHeadAsync(SourceUrl, limiter, http, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
     /// <summary>Creates a single-permit limiter for deterministic lease checks.</summary>
     /// <param name="queueLimit">Number of requests allowed to await a permit.</param>
     /// <returns>The configured limiter.</returns>

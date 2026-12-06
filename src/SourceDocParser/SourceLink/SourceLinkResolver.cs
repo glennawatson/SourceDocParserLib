@@ -56,13 +56,11 @@ public sealed class SourceLinkResolver(string assemblyPath) : ISourceLinkResolve
     /// <remarks>
     /// Properties and events reference their accessors. Fields and types fall back to the first method on the containing type.
     /// </remarks>
-    private IMethodSymbol? PickMethodForLocation(ISymbol symbol) => symbol switch
+    internal IMethodSymbol? PickMethodForLocation(ISymbol symbol) => symbol switch
     {
         IMethodSymbol method => method,
-        IPropertySymbol { GetMethod: { } getter } => getter,
-        IPropertySymbol { SetMethod: { } setter } => setter,
-        IEventSymbol { AddMethod: { } adder } => adder,
-        IEventSymbol { RemoveMethod: { } remover } => remover,
+        IPropertySymbol property => property.GetMethod ?? property.SetMethod,
+        IEventSymbol @event => @event.AddMethod ?? @event.RemoveMethod,
         IFieldSymbol field => FirstMethodOnContainingType(field.ContainingType),
         INamedTypeSymbol type => FirstMethodOnContainingType(type),
         _ => null,
@@ -71,7 +69,7 @@ public sealed class SourceLinkResolver(string assemblyPath) : ISourceLinkResolve
     /// <summary>Finds the first method on a type with a valid metadata token.</summary>
     /// <param name="type">The type to scan.</param>
     /// <returns>The first method symbol found, or null.</returns>
-    private IMethodSymbol? FirstMethodOnContainingType(INamedTypeSymbol? type)
+    internal IMethodSymbol? FirstMethodOnContainingType(INamedTypeSymbol? type)
     {
         if (type is null)
         {

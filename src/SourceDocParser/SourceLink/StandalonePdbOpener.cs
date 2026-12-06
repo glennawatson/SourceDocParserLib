@@ -46,15 +46,13 @@ internal static class StandalonePdbOpener
         // of GetMetadataReader. The finally only disposes whatever
         // ownership we still hold, so a disposed provider never leaks
         // out to the caller.
-        FileStream? pdbStream = null;
         MetadataReaderProvider? localProvider = null;
         try
         {
-            pdbStream = File.OpenRead(pdbPath);
+            using var pdbStream = File.OpenRead(pdbPath);
             localProvider = MetadataReaderProvider.FromPortablePdbStream(
                 pdbStream,
                 MetadataStreamOptions.PrefetchMetadata);
-            pdbStream = null;
             reader = localProvider.GetMetadataReader();
             provider = localProvider;
             localProvider = null;
@@ -68,7 +66,6 @@ internal static class StandalonePdbOpener
         }
         finally
         {
-            pdbStream?.Dispose();
             localProvider?.Dispose();
         }
     }

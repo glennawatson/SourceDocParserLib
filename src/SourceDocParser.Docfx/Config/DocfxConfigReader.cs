@@ -63,7 +63,7 @@ public static class DocfxConfigReader
             }
 
             var dest = item.TryGetProperty("dest"u8, out var destEl) && destEl.ValueKind == JsonValueKind.String
-                ? destEl.GetString() ?? string.Empty
+                ? destEl.GetString()!
                 : string.Empty;
             entries[index] = new(ReadMetadataSources(item), dest) { Extra = ReadExtra(item, IsKnownMetadataProperty), };
             index++;
@@ -93,7 +93,7 @@ public static class DocfxConfigReader
             }
 
             var src = item.TryGetProperty("src"u8, out var srcEl) && srcEl.ValueKind == JsonValueKind.String
-                ? srcEl.GetString() ?? string.Empty
+                ? srcEl.GetString()!
                 : string.Empty;
             sources[index] = new(src, ReadStringArray(item, FilesProperty));
             index++;

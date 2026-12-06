@@ -37,7 +37,7 @@ internal static class DocfxReferenceEnricher
         ApiTypeReference reference,
         HashSet<string> internalUids)
     {
-        var uid = reference is { Uid: [_, ..] u } ? u : $"T:{reference.DisplayName}";
+        var uid = reference.Uid.Length > 0 ? reference.Uid : $"T:{reference.DisplayName}";
         var commentId = uid;
         var displayName = reference.DisplayName;
         var bareName = UidNormalization.StripPrefix(uid);
@@ -48,7 +48,7 @@ internal static class DocfxReferenceEnricher
         _ = sb.Append("- uid: ").AppendScalar(CommentIdPrefix.Strip(uid)).AppendLine()
             .Append("  commentId: ").AppendScalar(commentId).AppendLine();
 
-        if (parent is { Length: > 0 })
+        if (parent.Length > 0)
         {
             _ = sb.Append("  parent: ").AppendScalar(parent).AppendLine();
         }
@@ -240,7 +240,7 @@ internal static class DocfxReferenceEnricher
     /// <param name="indent">Leading indent for the line.</param>
     private static void AppendHref(StringBuilder sb, string href, string indent)
     {
-        if (href is not [_, ..])
+        if (href.Length == 0)
         {
             return;
         }
@@ -271,10 +271,10 @@ internal static class DocfxReferenceEnricher
             // from the UID side and the short label from the display
             // side. Display may be unqualified -- fall back to the
             // promoted UID name when display is empty.
-            var leafUid = trimmedUid is [_, ..]
+            var leafUid = trimmedUid.Length > 0
                 ? $"T:{BclTypeAliases.ToClr(trimmedUid)}"
                 : $"T:{BclTypeAliases.ToClr(trimmedDisplay)}";
-            var label = trimmedDisplay is [_, ..] ? trimmedDisplay : trimmedUid;
+            var label = trimmedDisplay.Length > 0 ? trimmedDisplay : trimmedUid;
             AppendSpecComponent(sb, leafUid, label, internalUids);
             return;
         }

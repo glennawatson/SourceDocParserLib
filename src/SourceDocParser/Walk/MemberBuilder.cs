@@ -113,7 +113,7 @@ internal static class MemberBuilder
         string containingTypeUid,
         SymbolWalkContext context)
     {
-        var uid = member.GetDocumentationCommentId() ?? string.Empty;
+        var uid = SymbolWalkerHelpers.GetCommentId(member);
         var (memberAttributes, memberObsolete, memberObsoleteMessage) = AttributeExtractor.ExtractAll(member);
         return new(
             Name: member.Name,

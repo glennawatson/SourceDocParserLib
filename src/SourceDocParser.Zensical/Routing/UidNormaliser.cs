@@ -50,7 +50,7 @@ internal static class UidNormaliser
     internal static string Normalise(string uid)
     {
         ArgumentNullException.ThrowIfNull(uid);
-        if (uid is [])
+        if (uid.Length == 0)
         {
             return uid;
         }
@@ -59,7 +59,7 @@ internal static class UidNormaliser
         // the type name. We're only normalising TYPE UIDs here --
         // member UIDs (M:/P:/E:/F:) carry argument lists in
         // parentheses and need their nested generic args left alone.
-        if (uid is not [_, ':', ..])
+        if (uid.Length < CommentIdPrefixLength || uid[1] != ':')
         {
             return TryNormaliseBareTypeName(uid);
         }

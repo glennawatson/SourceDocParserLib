@@ -40,19 +40,13 @@ public static class ApiReferenceInspector
     {
         foreach (var member in symbol.GetMembers())
         {
-            switch (member)
+            if (member is INamespaceSymbol nested)
             {
-                case INamespaceSymbol nested:
-                {
-                    InspectNamespace(nested, context);
-                    break;
-                }
-
-                case INamedTypeSymbol type when IsVisible(type, context.IncludePrivateMembers):
-                {
-                    InspectSurface(type, false, type, context);
-                    break;
-                }
+                InspectNamespace(nested, context);
+            }
+            else if (IsVisible(member, context.IncludePrivateMembers))
+            {
+                InspectSurface((INamedTypeSymbol)member, false, member, context);
             }
         }
     }
@@ -166,9 +160,9 @@ public static class ApiReferenceInspector
                 break;
             }
 
-            case IMethodSymbol method:
+            default:
             {
-                InspectMethod(method, member, context);
+                InspectMethod((IMethodSymbol)member, member, context);
                 break;
             }
         }

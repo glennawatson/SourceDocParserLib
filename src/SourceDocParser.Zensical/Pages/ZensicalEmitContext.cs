@@ -49,6 +49,28 @@ internal sealed class ZensicalEmitContext
         Sink = sink;
     }
 
+    /// <summary>Initializes a new instance of the <see cref="ZensicalEmitContext"/> class for grouped metadata emission.</summary>
+    /// <param name="options">Routing + cross-link tunables.</param>
+    /// <param name="indexes">Catalog rollups computed once.</param>
+    /// <param name="converter">XML->Markdown converter wired with the cref resolver for this run.</param>
+    /// <param name="sink">Destination sink each page is written through.</param>
+    internal ZensicalEmitContext(
+        ZensicalEmitterOptions options,
+        ZensicalCatalogIndexes indexes,
+        XmlDocToMarkdown converter,
+        IPageSink sink)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(indexes);
+        ArgumentNullException.ThrowIfNull(converter);
+        ArgumentNullException.ThrowIfNull(sink);
+        Options = options;
+        Indexes = indexes;
+        EmittedUids = FrozenSet<string>.Empty;
+        Converter = converter;
+        Sink = sink;
+    }
+
     /// <summary>Gets the routing + cross-link tunables.</summary>
     public ZensicalEmitterOptions Options { get; }
 

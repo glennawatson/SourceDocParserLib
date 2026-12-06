@@ -204,7 +204,7 @@ public sealed partial class CompilationLoader : ICompilationLoader
 
             if (!context.SelectedReferences.TryGetValue(reference.Name, out var file))
             {
-                file = context.Resolver?.FindAssemblyFile(reference);
+                file = context.Resolver!.FindAssemblyFile(reference);
                 if (file is null)
                 {
                     LogUnresolvedReference(context.Logger, reference.ToString(), current.FileName, context.AssemblyPath, context.TargetFramework);

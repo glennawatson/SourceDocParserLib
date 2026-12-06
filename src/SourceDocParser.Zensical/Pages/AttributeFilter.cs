@@ -34,7 +34,7 @@ internal static class AttributeFilter
     /// <returns>The pre-formatted markdown line, or empty when no attributes survive.</returns>
     internal static string RenderInlineList(ApiAttribute[] attributes)
     {
-        if (attributes is [])
+        if (attributes.Length == 0)
         {
             return string.Empty;
         }
@@ -56,7 +56,7 @@ internal static class AttributeFilter
 
             first = false;
             _ = sb.Append('`').Append('[').Append(attribute.DisplayName);
-            if (attribute.Arguments is [_, ..])
+            if (attribute.Arguments.Length > 0)
             {
                 AppendArguments(sb, attribute.Arguments);
             }

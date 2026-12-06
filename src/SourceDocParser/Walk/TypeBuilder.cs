@@ -29,7 +29,7 @@ internal static class TypeBuilder
     /// <returns>The generated API type, or null when classification failed.</returns>
     internal static ApiType? TryBuild(INamedTypeSymbol type, SymbolWalkContext context)
     {
-        var uid = type.GetDocumentationCommentId() ?? string.Empty;
+        var uid = SymbolWalkerHelpers.GetCommentId(type);
         var ns = NamespaceDisplayResolver.Resolve(context, type.ContainingNamespace);
         var fullName = BuildFullName(type, ns);
         var documentation = context.Docs.Resolve(type);
@@ -85,9 +85,7 @@ internal static class TypeBuilder
         WithBaseFields(
             ApiEnumType.Empty with
             {
-                UnderlyingType = input.Context.TypeRefs.GetOrAdd(
-                    input.Type.EnumUnderlyingType ?? input.Type,
-                    SymbolWalkerHelpers.BuildReference),
+                UnderlyingType = input.Context.TypeRefs.GetOrAdd(input.Type.EnumUnderlyingType ?? input.Type),
                 Values = SymbolWalkerHelpers.BuildEnumValues(input.Type, input.Context),
             },
             input);
@@ -172,7 +170,7 @@ internal static class TypeBuilder
     {
         if (type.ContainingType is null)
         {
-            return ns is [] ? type.Name : $"{ns}.{type.Name}";
+            return ns.Length == 0 ? type.Name : $"{ns}.{type.Name}";
         }
 
         // Walk outwards collecting the containing-type chain so we can
@@ -185,7 +183,7 @@ internal static class TypeBuilder
         }
 
         var sb = new System.Text.StringBuilder(ns.Length + (chain.Count * ContainingTypeNameCapacity) + type.Name.Length);
-        if (ns is [_, ..])
+        if (ns.Length > 0)
         {
             _ = sb.Append(ns).Append('.');
         }

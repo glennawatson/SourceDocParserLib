@@ -58,7 +58,7 @@ internal static class XmlDocMarkdownHelper
     /// <returns>The escaped text, or a single space when the input was empty.</returns>
     internal static string TableEscape(string text)
     {
-        if (text is not [_, ..])
+        if (text.Length == 0)
         {
             return " ";
         }
@@ -128,7 +128,7 @@ internal static class XmlDocMarkdownHelper
                         break;
                     }
 
-                case DocTokenKind.None or DocTokenKind.EndElement:
+                default:
                     break;
             }
         }
@@ -146,38 +146,26 @@ internal static class XmlDocMarkdownHelper
     /// <param name="resolver">Cref resolver threaded through the subtree.</param>
     internal static void WriteSubtreeChildren(ref DocXmlScanner scanner, StringBuilder sb, ListContext listContext, bool suppressTags, ICrefResolver resolver)
     {
-        var startDepth = scanner.Depth;
         while (scanner.Read())
         {
-            if (scanner.Kind == DocTokenKind.EndElement && scanner.Depth < startDepth)
+            if (scanner.Kind == DocTokenKind.EndElement)
             {
                 return;
             }
 
-            switch (scanner.Kind)
+            if (scanner.Kind == DocTokenKind.Text)
             {
-                case DocTokenKind.Text:
-                    {
-                        XmlEntityDecoder.AppendDecoded(sb, scanner.RawText);
-                        break;
-                    }
+                XmlEntityDecoder.AppendDecoded(sb, scanner.RawText);
+                continue;
+            }
 
-                case DocTokenKind.StartElement:
-                    {
-                        if (suppressTags && !scanner.IsEmptyElement)
-                        {
-                            WriteSubtreeChildren(ref scanner, sb, listContext, suppressTags: true, resolver);
-                        }
-                        else if (!suppressTags)
-                        {
-                            WriteElement(ref scanner, sb, listContext, resolver);
-                        }
-
-                        break;
-                    }
-
-                case DocTokenKind.None or DocTokenKind.EndElement:
-                    break;
+            if (suppressTags && !scanner.IsEmptyElement)
+            {
+                WriteSubtreeChildren(ref scanner, sb, listContext, suppressTags: true, resolver);
+            }
+            else if (!suppressTags)
+            {
+                WriteElement(ref scanner, sb, listContext, resolver);
             }
         }
     }

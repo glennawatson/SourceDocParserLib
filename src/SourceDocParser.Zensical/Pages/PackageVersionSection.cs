@@ -5,36 +5,12 @@
 using System.Net;
 using System.Text;
 using SourceDocParser.Model;
-using SourceDocParser.Zensical.Routing;
 
 namespace SourceDocParser.Zensical.Pages;
 
 /// <summary>Shows package versions and expandable dependency tables on package landing pages.</summary>
 internal static class PackageVersionSection
 {
-    /// <summary>Typical number of target frameworks for one package.</summary>
-    private const int InitialTargetCapacity = 8;
-
-    /// <summary>Selects only the graphs belonging to a documented package folder.</summary>
-    /// <param name="folder">The generated package folder.</param>
-    /// <param name="packages">Independent documentation roots.</param>
-    /// <param name="routing">Configured assembly routing.</param>
-    /// <returns>The matching graphs in deterministic order.</returns>
-    internal static ApiPackageGraph[] ForFolder(string folder, ApiPackageGraph[] packages, PackageRoutingRule[] routing)
-    {
-        var selected = new List<ApiPackageGraph>(InitialTargetCapacity);
-        for (var i = 0; i < packages.Length; i++)
-        {
-            if (BelongsToFolder(folder, packages[i], routing))
-            {
-                selected.Add(packages[i]);
-            }
-        }
-
-        selected.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.TargetFramework, right.TargetFramework));
-        return [.. selected];
-    }
-
     /// <summary>Writes the documented package identity without repeating it for every framework.</summary>
     /// <param name="builder">Destination Markdown.</param>
     /// <param name="packages">Graphs belonging to this package page.</param>
@@ -59,7 +35,7 @@ internal static class PackageVersionSection
     /// <param name="packages">Graphs belonging to this package page.</param>
     internal static void AppendDependencies(StringBuilder builder, ApiPackageGraph[] packages)
     {
-        if (packages is [])
+        if (packages.Length == 0)
         {
             return;
         }
@@ -69,13 +45,13 @@ internal static class PackageVersionSection
         {
             var package = packages[i];
             _ = builder.AppendLine("<details>").Append("<summary>").Append(WebUtility.HtmlEncode(package.TargetFramework));
-            if (package.RuntimeIdentifier is { Length: > 0 } runtime)
+            if (!string.IsNullOrEmpty(package.RuntimeIdentifier))
             {
-                _ = builder.Append(" / ").Append(WebUtility.HtmlEncode(runtime));
+                _ = builder.Append(" / ").Append(WebUtility.HtmlEncode(package.RuntimeIdentifier));
             }
 
             _ = builder.AppendLine("</summary>");
-            if (package.Dependencies is [])
+            if (package.Dependencies.Length == 0)
             {
                 _ = builder.AppendLine("<p>No package dependencies.</p>").AppendLine("</details>").AppendLine();
                 continue;
@@ -92,23 +68,5 @@ internal static class PackageVersionSection
 
             _ = builder.AppendLine("</tbody></table>").AppendLine("</details>").AppendLine();
         }
-    }
-
-    /// <summary>Checks which package page receives a root's documented assemblies.</summary>
-    /// <param name="folder">The package folder.</param>
-    /// <param name="package">The documentation root.</param>
-    /// <param name="routing">Configured assembly routing.</param>
-    /// <returns>Whether the graph belongs on that page.</returns>
-    private static bool BelongsToFolder(string folder, ApiPackageGraph package, PackageRoutingRule[] routing)
-    {
-        for (var i = 0; i < package.AssemblyNames.Length; i++)
-        {
-            if (string.Equals(PackageRouter.ResolveFolder(package.AssemblyNames[i], routing), folder, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

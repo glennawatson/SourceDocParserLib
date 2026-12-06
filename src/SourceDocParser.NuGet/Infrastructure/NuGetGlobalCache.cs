@@ -139,14 +139,12 @@ internal static class NuGetGlobalCache
     /// <c>/etc/opt/NuGet/Config/</c>.
     /// </summary>
     /// <returns>Existing <c>*.config</c> paths under the machine root, sorted ordinal.</returns>
-    internal static string[] GetMachineNuGetConfigPaths()
-    {
-        var root = OperatingSystem.IsWindows()
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NuGet", "Config")
-            : "/etc/opt/NuGet/Config";
-
-        return NuGetConfigPathsResolver.GetMachinePaths(root);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static string[] GetMachineNuGetConfigPaths() =>
+        NuGetConfigPathsResolver.GetMachinePaths(
+            NuGetConfigPathsResolver.GetMachineRoot(
+                OperatingSystem.IsWindows(),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)));
 
     /// <summary>Probes each configured fallback folder for an already-extracted install.</summary>
     /// <param name="fallbackFolders">Resolved fallback folders probed before any HTTP.</param>

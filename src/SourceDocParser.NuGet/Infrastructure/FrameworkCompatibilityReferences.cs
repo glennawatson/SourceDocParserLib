@@ -52,7 +52,7 @@ internal static class FrameworkCompatibilityReferences
     /// <summary>Detects a required .NET Standard assembly in supplied metadata.</summary>
     /// <param name="references">Selected compile and framework references.</param>
     /// <returns>True when a selected managed assembly references the compatibility contract.</returns>
-    private static bool RequiresStandardFacade(Dictionary<string, string> references)
+    internal static bool RequiresStandardFacade(Dictionary<string, string> references)
     {
         foreach (var path in references.Values)
         {
@@ -82,7 +82,7 @@ internal static class FrameworkCompatibilityReferences
     /// <param name="package">Downloaded compatibility package.</param>
     /// <param name="references">Selected references, which remain authoritative.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    private static void AddRequiredFacades(string packagesPath, PackageReaderBase package, Dictionary<string, string> references, CancellationToken cancellationToken)
+    internal static void AddRequiredFacades(string packagesPath, PackageReaderBase package, Dictionary<string, string> references, CancellationToken cancellationToken)
     {
         var candidates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in package.GetFiles())

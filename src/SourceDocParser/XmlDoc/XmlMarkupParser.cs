@@ -190,7 +190,7 @@ internal static class XmlMarkupParser
         }
 
         var tagBody = input[(pos + LtLen)..(pos + tagEnd)];
-        var isEmptyElement = tagBody is [.., '/'];
+        var isEmptyElement = tagBody.EndsWith('/');
         if (isEmptyElement)
         {
             tagBody = tagBody[..^1];

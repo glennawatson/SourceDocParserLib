@@ -245,15 +245,15 @@ public sealed class DocResolver : IDocResolver
     /// <returns>The merged documentation.</returns>
     private static ApiDocumentation MergeWithParent(RawDocumentation child, ApiDocumentation parent, string inheritedFromName) =>
         new(
-            Summary: child.Summary is [_, ..] ? child.Summary : parent.Summary,
-            Remarks: child.Remarks is [_, ..] ? child.Remarks : parent.Remarks,
-            Returns: child.Returns is [_, ..] ? child.Returns : parent.Returns,
-            Value: child.Value is [_, ..] ? child.Value : parent.Value,
-            Examples: child.Examples is [_, ..] ? child.Examples : parent.Examples,
+            Summary: child.Summary.Length > 0 ? child.Summary : parent.Summary,
+            Remarks: child.Remarks.Length > 0 ? child.Remarks : parent.Remarks,
+            Returns: child.Returns.Length > 0 ? child.Returns : parent.Returns,
+            Value: child.Value.Length > 0 ? child.Value : parent.Value,
+            Examples: child.Examples.Length > 0 ? child.Examples : parent.Examples,
             Parameters: MergeKeyed(child.Parameters, parent.Parameters),
             TypeParameters: MergeKeyed(child.TypeParameters, parent.TypeParameters),
             Exceptions: MergeKeyed(child.Exceptions, parent.Exceptions),
-            SeeAlso: child.SeeAlso is [_, ..] ? child.SeeAlso : parent.SeeAlso,
+            SeeAlso: child.SeeAlso.Length > 0 ? child.SeeAlso : parent.SeeAlso,
             InheritedFrom: inheritedFromName);
 
     /// <summary>
@@ -270,12 +270,12 @@ public sealed class DocResolver : IDocResolver
         DocEntry[] child,
         DocEntry[] parent)
     {
-        if (child is [])
+        if (child.Length == 0)
         {
             return parent;
         }
 
-        if (parent is [])
+        if (parent.Length == 0)
         {
             return child;
         }

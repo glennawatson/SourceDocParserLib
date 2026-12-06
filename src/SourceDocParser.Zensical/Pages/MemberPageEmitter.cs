@@ -132,6 +132,28 @@ internal static class MemberPageEmitter
         return packageFolder is null ? basePath : $"{packageFolder}/{basePath}";
     }
 
+    /// <summary>Appends the signature block and standard documentation sections for a single member overload.</summary>
+    /// <param name="sb">Destination buffer.</param>
+    /// <param name="member">Member overload to render.</param>
+    /// <param name="converter">Markdown converter wired with the emitter's resolver.</param>
+    /// <param name="options">Routing + cross-link tunables.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void AppendOverloadBody(StringBuilder sb, ApiMember member, XmlDocToMarkdown converter, ZensicalEmitterOptions options) =>
+        AppendSingleOverload(sb, member, converter, options);
+
+    /// <summary>Appends the quick-jump numbered signature list for a multi-overload member group.</summary>
+    /// <param name="sb">Destination buffer.</param>
+    /// <param name="overloads">Overloads in the group.</param>
+    internal static void AppendOverloadSignaturesSummary(StringBuilder sb, ApiMember[] overloads)
+    {
+        for (var i = 0; i < overloads.Length; i++)
+        {
+            _ = sb.Append(i + 1).Append(". `").Append(overloads[i].Signature).AppendLine("`");
+        }
+
+        _ = sb.AppendLine();
+    }
+
     /// <summary>Composes the overload-group page into <paramref name="sb"/>.</summary>
     /// <param name="sb">Destination builder; appended to in place.</param>
     /// <param name="containingType">The declaring type.</param>
@@ -165,13 +187,14 @@ internal static class MemberPageEmitter
 
             !!! info "Defined in"
                 Type: [{typeName}]({typeLink})
-                Namespace: `{(containingType.Namespace is [_, ..] ns ? ns : "(global)")}`
+                Namespace: `{(containingType.Namespace.Length > 0 ? containingType.Namespace : "(global)")}`
                 Assembly: `{containingType.AssemblyName}.dll`
 
             """);
 
-        if (containingType.AppliesTo is [_, ..] appliesTo)
+        if (containingType.AppliesTo.Length > 0)
         {
+            var appliesTo = containingType.AppliesTo;
             _ = sb.Append("!!! tip \"Applies to\"\n    ");
             for (var i = 0; i < appliesTo.Length; i++)
             {
@@ -186,9 +209,9 @@ internal static class MemberPageEmitter
             _ = sb.Append("\n\n");
         }
 
-        if (overloads is [var single])
+        if (overloads.Length == 1)
         {
-            AppendSingleOverload(sb, single, converter, options);
+            AppendSingleOverload(sb, overloads[0], converter, options);
             return;
         }
 
@@ -271,19 +294,19 @@ internal static class MemberPageEmitter
         }
 
         var attributesLine = AttributeFilter.RenderInlineList(member.Attributes);
-        if (attributesLine is [_, ..])
+        if (attributesLine.Length > 0)
         {
             _ = sb.Append("**Attributes:** ").Append(attributesLine).Append("\n\n");
         }
 
         _ = sb.Append("```csharp\n").Append(member.Signature).Append("\n```\n\n");
 
-        if (member.SourceUrl is not { Length: > 0 } url)
+        if (string.IsNullOrEmpty(member.SourceUrl))
         {
             return;
         }
 
-        _ = sb.Append("[:material-source-branch: View source](").Append(url).Append(")\n\n");
+        _ = sb.Append("[:material-source-branch: View source](").Append(member.SourceUrl).Append(")\n\n");
     }
 
     /// <summary>
@@ -303,12 +326,12 @@ internal static class MemberPageEmitter
         AppendInheritedDocumentationSection(sb, doc);
         AppendSummarySection(sb, doc);
 
-        if (member.TypeParameters is [_, ..])
+        if (member.TypeParameters.Length > 0)
         {
             AppendTypeParametersSection(sb, member, doc);
         }
 
-        if (member.Parameters is [_, ..])
+        if (member.Parameters.Length > 0)
         {
             AppendParametersSection(sb, member, doc, options);
         }
@@ -321,14 +344,14 @@ internal static class MemberPageEmitter
         AppendValueSection(sb, doc);
         AppendRemarksSection(sb, doc);
 
-        if (doc.Exceptions is [_, ..] exceptions)
+        if (doc.Exceptions.Length > 0)
         {
-            AppendExceptionsSection(sb, exceptions, options);
+            AppendExceptionsSection(sb, doc.Exceptions, options);
         }
 
-        if (doc.Examples is [_, ..] examples)
+        if (doc.Examples.Length > 0)
         {
-            AppendExamplesSection(sb, examples);
+            AppendExamplesSection(sb, doc.Examples);
         }
 
         AppendSeeAlsoSectionIfAny(sb, doc, options);
@@ -339,14 +362,14 @@ internal static class MemberPageEmitter
     /// <param name="doc">Member documentation payload.</param>
     private static void AppendInheritedDocumentationSection(StringBuilder sb, RenderedDoc doc)
     {
-        if (doc.InheritedFrom is not [_, ..] inheritedFrom)
+        if (string.IsNullOrEmpty(doc.InheritedFrom))
         {
             return;
         }
 
         _ = sb.Append($"""
             !!! note "Inherited documentation"
-                These docs were inherited from `{inheritedFrom}`. The member doesn't override them on this type.
+                These docs were inherited from `{doc.InheritedFrom}`. The member doesn't override them on this type.
 
 
             """);
@@ -357,12 +380,12 @@ internal static class MemberPageEmitter
     /// <param name="doc">Member documentation payload.</param>
     private static void AppendSummarySection(StringBuilder sb, RenderedDoc doc)
     {
-        if (doc.Summary is not [_, ..] summary)
+        if (doc.Summary.Length == 0)
         {
             return;
         }
 
-        _ = sb.Append("**Summary:** ").Append(summary).Append("\n\n");
+        _ = sb.Append("**Summary:** ").Append(doc.Summary).Append("\n\n");
     }
 
     /// <summary>Appends the value section when present.</summary>
@@ -370,12 +393,12 @@ internal static class MemberPageEmitter
     /// <param name="doc">Member documentation payload.</param>
     private static void AppendValueSection(StringBuilder sb, RenderedDoc doc)
     {
-        if (doc.Value is not [_, ..] value)
+        if (doc.Value.Length == 0)
         {
             return;
         }
 
-        _ = sb.Append("**Value:** ").Append(value).Append("\n\n");
+        _ = sb.Append("**Value:** ").Append(doc.Value).Append("\n\n");
     }
 
     /// <summary>Appends the remarks section when present.</summary>
@@ -383,12 +406,12 @@ internal static class MemberPageEmitter
     /// <param name="doc">Member documentation payload.</param>
     private static void AppendRemarksSection(StringBuilder sb, RenderedDoc doc)
     {
-        if (doc.Remarks is not [_, ..] remarks)
+        if (doc.Remarks.Length == 0)
         {
             return;
         }
 
-        _ = sb.Append("**Remarks**\n\n").Append(remarks).Append("\n\n");
+        _ = sb.Append("**Remarks**\n\n").Append(doc.Remarks).Append("\n\n");
     }
 
     /// <summary>Appends the see-also section when present.</summary>
@@ -397,7 +420,7 @@ internal static class MemberPageEmitter
     /// <param name="options">Routing + cross-link tunables.</param>
     private static void AppendSeeAlsoSectionIfAny(StringBuilder sb, RenderedDoc doc, ZensicalEmitterOptions options)
     {
-        if (doc.SeeAlso is not [_, ..])
+        if (doc.SeeAlso.Length == 0)
         {
             return;
         }
@@ -462,7 +485,7 @@ internal static class MemberPageEmitter
     private static void AppendReturnsSection(StringBuilder sb, ApiTypeReference returnType, string returnsDoc, ZensicalEmitterOptions options)
     {
         _ = sb.Append("**Returns:** ").Append(FormatTypeReference(returnType, options));
-        if (returnsDoc is [_, ..])
+        if (returnsDoc.Length > 0)
         {
             _ = sb.Append(" -- ").Append(returnsDoc);
         }
