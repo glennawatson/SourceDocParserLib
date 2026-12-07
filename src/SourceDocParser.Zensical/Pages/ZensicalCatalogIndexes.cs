@@ -43,6 +43,9 @@ public sealed class ZensicalCatalogIndexes
     /// <summary>Gets the empty index bundle -- used by callers that don't supply a catalog.</summary>
     public static ZensicalCatalogIndexes Empty { get; } = new(CatalogIndexes.Empty);
 
+    /// <summary>Gets the baseline <see cref="object"/> member UIDs in Zensical commentId form.</summary>
+    internal static string[] ObjectInheritedUids => _objectInheritedUids;
+
     /// <summary>
     /// Builds the indexes for <paramref name="types"/>, folding in
     /// the Zensical <see cref="object"/> baseline. Returns the
@@ -54,7 +57,7 @@ public sealed class ZensicalCatalogIndexes
     public static ZensicalCatalogIndexes Build(ApiType[] types)
     {
         ArgumentNullException.ThrowIfNull(types);
-        return types is [] ? Empty : new(CatalogIndexes.Build(types, _objectInheritedUids));
+        return types.Length == 0 ? Empty : new(CatalogIndexes.Build(types, _objectInheritedUids));
     }
 
     /// <summary>Returns the derived-class refs for <paramref name="uid"/>; the shared empty array when none.</summary>
@@ -74,4 +77,10 @@ public sealed class ZensicalCatalogIndexes
     /// <returns>The inherited member uids.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public string[] GetInherited(string uid) => _core.GetInherited(uid);
+
+    /// <summary>Wraps a pre-built <see cref="CatalogIndexes"/> instance produced by <see cref="MetadataGrouper"/>.</summary>
+    /// <param name="core">Underlying core indexes.</param>
+    /// <returns>Wrapped Zensical indexes.</returns>
+    internal static ZensicalCatalogIndexes Wrap(CatalogIndexes core) =>
+        ReferenceEquals(core, CatalogIndexes.Empty) ? Empty : new(core);
 }

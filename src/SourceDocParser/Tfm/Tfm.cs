@@ -49,7 +49,7 @@ public sealed record Tfm(string Raw, string Family, string Version, string? Plat
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Tfm> _cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Gets a value indicating whether this is a modern .NET TFM (net5.0+).</summary>
-    public bool IsModernNet => Family == "net" && Version.AsSpan() is ['5', ..] or { Length: > 1 };
+    public bool IsModernNet => Family == "net" && (Version.Length > 1 || Version.StartsWith('5'));
 
     /// <summary>Gets a value indicating whether this is a .NET Framework TFM.</summary>
     public bool IsNetFramework => Family == "net4";

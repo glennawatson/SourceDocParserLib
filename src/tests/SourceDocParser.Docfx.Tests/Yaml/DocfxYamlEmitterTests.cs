@@ -5,17 +5,12 @@
 using SourceDocParser.Docfx.Yaml;
 using SourceDocParser.Model;
 using SourceDocParser.TestHelpers;
-using YamlDotNet.RepresentationModel;
 
 namespace SourceDocParser.Docfx.Tests.Yaml;
 
 /// <summary>
-/// Pins the DocfxYamlEmitter contract -- header / per-kind item shape /
-/// references list / commentId mapping -- by parsing the generated YAML
-/// back through YamlDotNet's RepresentationModel and asserting on the
-/// resulting node tree. Round-tripping rather than string-matching
-/// keeps the tests robust against whitespace tweaks while still
-/// catching schema regressions.
+/// Pins the <see cref="DocfxYamlEmitter"/> contract (header, per-kind item shape, references list, and commentId mapping)
+/// by parsing the generated YAML into a representation tree and asserting on the resulting nodes.
 /// </summary>
 public class DocfxYamlEmitterTests
 {
@@ -54,6 +49,15 @@ public class DocfxYamlEmitterTests
 
     /// <summary>YAML property containing referenced types.</summary>
     private const string ReferencesProperty = "references";
+
+    /// <summary>YAML property storing the item kind label.</summary>
+    private const string TypeProperty = "type";
+
+    /// <summary>YAML property storing the item summary.</summary>
+    private const string SummaryProperty = "summary";
+
+    /// <summary>YAML property storing the item display name.</summary>
+    private const string NameProperty = "name";
 
     /// <summary>Metadata name of the generic list fixture.</summary>
     private const string GenericListName = "List`1";
@@ -98,7 +102,7 @@ public class DocfxYamlEmitterTests
 
         await Assert.That(yaml).StartsWith(DocfxYamlEmitter.YamlMimeHeader);
         var root = ParseFirstDocument(yaml);
-        await Assert.That(root.Children).ContainsKey(new YamlScalarNode(ItemsProperty));
+        await Assert.That(root.Children).ContainsKey(ItemsProperty);
     }
 
     /// <summary>
@@ -115,19 +119,19 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var items = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)];
+        var items = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty];
 
         await Assert.That(items.Children).Count().IsEqualTo(type.Members.Length + 1);
-        var typeItem = (YamlMappingNode)items.Children[0];
-        var memberItem = (YamlMappingNode)items.Children[1];
+        var typeItem = (TestYamlParser.Mapping)items.Children[0];
+        var memberItem = (TestYamlParser.Mapping)items.Children[1];
 
-        await Assert.That(typeItem[new YamlScalarNode("uid")].ToString()).IsEqualTo("Foo");
-        await Assert.That(typeItem[new YamlScalarNode("type")].ToString()).IsEqualTo(ClassKindLabel);
-        await Assert.That(memberItem[new YamlScalarNode("uid")].ToString()).IsEqualTo(RunMethodName);
-        await Assert.That(memberItem[new YamlScalarNode("parent")].ToString()).IsEqualTo("Foo");
-        await Assert.That(memberItem[new YamlScalarNode("type")].ToString()).IsEqualTo("Method");
+        await Assert.That(typeItem["uid"].ToString()).IsEqualTo("Foo");
+        await Assert.That(typeItem[TypeProperty].ToString()).IsEqualTo(ClassKindLabel);
+        await Assert.That(memberItem["uid"].ToString()).IsEqualTo(RunMethodName);
+        await Assert.That(memberItem["parent"].ToString()).IsEqualTo("Foo");
+        await Assert.That(memberItem[TypeProperty].ToString()).IsEqualTo("Method");
 
-        var children = (YamlSequenceNode)typeItem[new YamlScalarNode(ChildrenProperty)];
+        var children = (TestYamlParser.Sequence)typeItem[ChildrenProperty];
         await Assert.That(children.Children).Count().IsEqualTo(1);
         await Assert.That(children.Children[0].ToString()).IsEqualTo(RunMethodName);
     }
@@ -145,19 +149,19 @@ public class DocfxYamlEmitterTests
         var type = TestData.EnumType("Day") with { Values = [.. values] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var items = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)];
+        var items = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty];
 
         // No per-value member items -- a single type item carries the values inline.
         await Assert.That(items.Children).Count().IsEqualTo(1);
-        var typeItem = (YamlMappingNode)items.Children[0];
-        await Assert.That(typeItem[new YamlScalarNode("type")].ToString()).IsEqualTo("Enum");
+        var typeItem = (TestYamlParser.Mapping)items.Children[0];
+        await Assert.That(typeItem[TypeProperty].ToString()).IsEqualTo("Enum");
 
-        var syntax = (YamlMappingNode)typeItem[new YamlScalarNode(SyntaxProperty)];
-        var parameters = (YamlSequenceNode)syntax[new YamlScalarNode(ParametersProperty)];
+        var syntax = (TestYamlParser.Mapping)typeItem[SyntaxProperty];
+        var parameters = (TestYamlParser.Sequence)syntax[ParametersProperty];
         await Assert.That(parameters.Children).Count().IsEqualTo(values.Count);
-        var first = (YamlMappingNode)parameters.Children[0];
-        await Assert.That(first[new YamlScalarNode("id")].ToString()).IsEqualTo("Friday");
-        await Assert.That(first[new YamlScalarNode("defaultValue")].ToString()).IsEqualTo("5");
+        var first = (TestYamlParser.Mapping)parameters.Children[0];
+        await Assert.That(first["id"].ToString()).IsEqualTo("Friday");
+        await Assert.That(first["defaultValue"].ToString()).IsEqualTo("5");
     }
 
     /// <summary>
@@ -172,20 +176,18 @@ public class DocfxYamlEmitterTests
         var type = TestData.DelegateType(DelegateName);
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var items = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)];
+        var items = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty];
 
         await Assert.That(items.Children).Count().IsEqualTo(1);
-        var typeItem = (YamlMappingNode)items.Children[0];
-        await Assert.That(typeItem[new YamlScalarNode("type")].ToString()).IsEqualTo(DelegateKindLabel);
-        var syntax = (YamlMappingNode)typeItem[new YamlScalarNode(SyntaxProperty)];
-        await Assert.That(syntax[new YamlScalarNode("content")].ToString()).Contains("Handler()");
+        var typeItem = (TestYamlParser.Mapping)items.Children[0];
+        await Assert.That(typeItem[TypeProperty].ToString()).IsEqualTo(DelegateKindLabel);
+        var syntax = (TestYamlParser.Mapping)typeItem[SyntaxProperty];
+        await Assert.That(syntax["content"].ToString()).Contains("Handler()");
     }
 
     /// <summary>
-    /// Scalar values that look like YAML booleans / nulls / leading-dash
-    /// strings get quoted so the parser doesn't reinterpret them. Round-
-    /// trip the value through YamlDotNet and assert the original string
-    /// comes back intact.
+    /// Scalar values that look like YAML booleans, nulls, or leading-dash
+    /// strings get quoted so the parser preserves the original string.
     /// </summary>
     /// <param name="raw">Raw scalar value to round-trip.</param>
     /// <returns>A task representing the test execution.</returns>
@@ -195,22 +197,16 @@ public class DocfxYamlEmitterTests
     [Arguments("- leading dash")]
     [Arguments(": leading colon")]
     [Arguments("multi\nline")]
-    public async Task ScalarsRoundTripThroughYamlDotNet(string raw)
+    public async Task ScalarsRoundTripThroughYamlParser(string raw)
     {
-        // Embed the raw scalar as a member name so the page contains it
-        // both in items[].name and items[].uid; whatever escape strategy
-        // the emitter picks must survive a round-trip parse. Use a
-        // property-kind member so the friendly-name pass doesn't append
-        // parens -- this test is about YAML scalar correctness, not name
-        // policy.
         var member = NewMember(raw, $"M:Foo.{raw}", ApiMemberKind.Property);
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var items = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)];
-        var memberItem = (YamlMappingNode)items.Children[1];
+        var items = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty];
+        var memberItem = (TestYamlParser.Mapping)items.Children[1];
 
-        await Assert.That(memberItem[new YamlScalarNode("name")].ToString()).IsEqualTo(raw);
+        await Assert.That(memberItem[NameProperty].ToString()).IsEqualTo(raw);
     }
 
     /// <summary>
@@ -236,7 +232,7 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var refs = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ReferencesProperty)];
+        var refs = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ReferencesProperty];
 
         // String shows up twice (return + parameter) but should be
         // deduplicated; Int32 shows up once. System.Object is added by
@@ -282,9 +278,9 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var memberItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[1];
+        var memberItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[1];
 
-        await Assert.That(memberItem[new YamlScalarNode("nameWithType")].ToString()).IsEqualTo(RunMethodName);
+        await Assert.That(memberItem["nameWithType"].ToString()).IsEqualTo(RunMethodName);
 
         // The value should be written unquoted (the dotted form is a
         // valid YAML plain scalar; only the quoted-form path allocates).
@@ -303,11 +299,11 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var memberItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[1];
+        var memberItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[1];
 
         // Round-trips back to the original composite -- the quoted form
         // preserves the leading colon docfx readers expect.
-        await Assert.That(memberItem[new YamlScalarNode("nameWithType")].ToString()).IsEqualTo("Foo.: leading colon");
+        await Assert.That(memberItem["nameWithType"].ToString()).IsEqualTo("Foo.: leading colon");
     }
 
     /// <summary>EmitAsync writes one .yml per type and returns the page count.</summary>
@@ -339,18 +335,17 @@ public class DocfxYamlEmitterTests
     public async Task TypeItemCarriesRequiredDocfxFields(string kindLabel, ApiType type)
     {
         _ = kindLabel;
-        var typeItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(DocfxYamlEmitter.Render(type))
-            .Children[new YamlScalarNode(ItemsProperty)]).Children[0];
+        var typeItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(DocfxYamlEmitter.Render(type))[ItemsProperty]).Children[0];
 
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("uid"));
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("id"));
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("langs"));
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("name"));
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("type"));
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("assemblies"));
+        await Assert.That(typeItem.Children).ContainsKey("uid");
+        await Assert.That(typeItem.Children).ContainsKey("id");
+        await Assert.That(typeItem.Children).ContainsKey("langs");
+        await Assert.That(typeItem.Children).ContainsKey(NameProperty);
+        await Assert.That(typeItem.Children).ContainsKey(TypeProperty);
+        await Assert.That(typeItem.Children).ContainsKey("assemblies");
 
-        await Assert.That(typeItem[new YamlScalarNode("langs")]).IsTypeOf<YamlSequenceNode>();
-        await Assert.That(typeItem[new YamlScalarNode("assemblies")]).IsTypeOf<YamlSequenceNode>();
+        await Assert.That(typeItem["langs"]).IsTypeOf<TestYamlParser.Sequence>();
+        await Assert.That(typeItem["assemblies"]).IsTypeOf<TestYamlParser.Sequence>();
     }
 
     /// <summary>
@@ -366,10 +361,9 @@ public class DocfxYamlEmitterTests
     [MethodDataSource(nameof(KindToDocfxLabel))]
     public async Task TypeFieldUsesDocfxKindLabel(ApiType type, string expected)
     {
-        var typeItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(DocfxYamlEmitter.Render(type))
-            .Children[new YamlScalarNode(ItemsProperty)]).Children[0];
+        var typeItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(DocfxYamlEmitter.Render(type))[ItemsProperty]).Children[0];
 
-        await Assert.That(typeItem[new YamlScalarNode("type")].ToString()).IsEqualTo(expected);
+        await Assert.That(typeItem[TypeProperty].ToString()).IsEqualTo(expected);
     }
 
     /// <summary>
@@ -386,10 +380,10 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Documentation = docs };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var typeItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[0];
+        var typeItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[0];
 
         await Assert.That(yaml).Contains("summary: |-\n");
-        await Assert.That(typeItem[new YamlScalarNode("summary")].ToString()).IsEqualTo(summary);
+        await Assert.That(typeItem[SummaryProperty].ToString()).IsEqualTo(summary);
     }
 
     /// <summary>
@@ -404,10 +398,10 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var memberItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[1];
-        var syntax = (YamlMappingNode)memberItem[new YamlScalarNode(SyntaxProperty)];
+        var memberItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[1];
+        var syntax = (TestYamlParser.Mapping)memberItem[SyntaxProperty];
 
-        await Assert.That(syntax.Children).DoesNotContainKey(new YamlScalarNode(ParametersProperty));
+        await Assert.That(syntax.Children).DoesNotContainKey(ParametersProperty);
     }
 
     /// <summary>
@@ -438,12 +432,12 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var memberItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[1];
-        var syntax = (YamlMappingNode)memberItem[new YamlScalarNode(SyntaxProperty)];
-        var parameters = (YamlSequenceNode)syntax[new YamlScalarNode(ParametersProperty)];
-        var paramEntry = (YamlMappingNode)parameters.Children[0];
+        var memberItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[1];
+        var syntax = (TestYamlParser.Mapping)memberItem[SyntaxProperty];
+        var parameters = (TestYamlParser.Sequence)syntax[ParametersProperty];
+        var paramEntry = (TestYamlParser.Mapping)parameters.Children[0];
 
-        await Assert.That(paramEntry[new YamlScalarNode("defaultValue")].ToString()).IsEqualTo(rawDefault);
+        await Assert.That(paramEntry["defaultValue"].ToString()).IsEqualTo(rawDefault);
     }
 
     /// <summary>Generic types encode arity into their UID/name ('`1', '`2', etc.) per docfx convention -- verified through round-trip.</summary>
@@ -454,10 +448,10 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType(GenericListName) with { Arity = 1 };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var typeItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[0];
+        var typeItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[0];
 
-        await Assert.That(typeItem[new YamlScalarNode("uid")].ToString()).IsEqualTo(GenericListName);
-        await Assert.That(typeItem[new YamlScalarNode("name")].ToString()).IsEqualTo(GenericListName);
+        await Assert.That(typeItem["uid"].ToString()).IsEqualTo(GenericListName);
+        await Assert.That(typeItem[NameProperty].ToString()).IsEqualTo(GenericListName);
     }
 
     /// <summary>
@@ -471,9 +465,9 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo");
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var typeItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[0];
+        var typeItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[0];
 
-        await Assert.That(typeItem.Children).DoesNotContainKey(new YamlScalarNode("namespace"));
+        await Assert.That(typeItem.Children).DoesNotContainKey("namespace");
     }
 
     /// <summary>
@@ -489,17 +483,17 @@ public class DocfxYamlEmitterTests
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
         var root = ParseFirstDocument(yaml);
-        var items = (YamlSequenceNode)root.Children[new YamlScalarNode(ItemsProperty)];
-        var typeItem = (YamlMappingNode)items.Children[0];
+        var items = (TestYamlParser.Sequence)root[ItemsProperty];
+        var typeItem = (TestYamlParser.Mapping)items.Children[0];
 
         // The well-known-base synthesis adds an `inheritance: System.Object`
         // line and a corresponding `references:` entry even for types
         // with no walked base, so those two keys now exist.
         await Assert.That(items.Children).Count().IsEqualTo(1);
-        await Assert.That(typeItem.Children).DoesNotContainKey(new YamlScalarNode(ChildrenProperty));
-        await Assert.That(typeItem.Children).DoesNotContainKey(new YamlScalarNode("implements"));
-        await Assert.That(typeItem.Children).ContainsKey(new YamlScalarNode("inheritance"));
-        await Assert.That(root.Children).ContainsKey(new YamlScalarNode(ReferencesProperty));
+        await Assert.That(typeItem.Children).DoesNotContainKey(ChildrenProperty);
+        await Assert.That(typeItem.Children).DoesNotContainKey("implements");
+        await Assert.That(typeItem.Children).ContainsKey("inheritance");
+        await Assert.That(root.Children).ContainsKey(ReferencesProperty);
     }
 
     /// <summary>Union types emit each case under <c>references:</c> so docfx's cross-link rendering can surface the full closed hierarchy.</summary>
@@ -530,7 +524,7 @@ public class DocfxYamlEmitterTests
             Cases: [.. caseRefs]);
 
         var yaml = DocfxYamlEmitter.Render(union).Lf();
-        var refs = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ReferencesProperty)];
+        var refs = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ReferencesProperty];
         var refUids = ReadReferenceUids(refs);
 
         await Assert.That(refUids).Contains("My.Shape.Circle");
@@ -553,10 +547,10 @@ public class DocfxYamlEmitterTests
         };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var typeItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[0];
+        var typeItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[0];
 
-        var inheritance = (YamlSequenceNode)typeItem[new YamlScalarNode("inheritance")];
-        var implements = (YamlSequenceNode)typeItem[new YamlScalarNode("implements")];
+        var inheritance = (TestYamlParser.Sequence)typeItem["inheritance"];
+        var implements = (TestYamlParser.Sequence)typeItem["implements"];
 
         await Assert.That(inheritance.Children).Count().IsEqualTo(1);
         await Assert.That(inheritance.Children[0].ToString()).IsEqualTo("My.Base");
@@ -578,11 +572,11 @@ public class DocfxYamlEmitterTests
         };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var refs = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ReferencesProperty)];
-        var refEntry = (YamlMappingNode)refs.Children[0];
+        var refs = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ReferencesProperty];
+        var refEntry = (TestYamlParser.Mapping)refs.Children[0];
 
-        await Assert.That(refEntry[new YamlScalarNode("uid")].ToString()).IsEqualTo("Bare");
-        await Assert.That(refEntry[new YamlScalarNode("commentId")].ToString()).IsEqualTo("T:Bare");
+        await Assert.That(refEntry["uid"].ToString()).IsEqualTo("Bare");
+        await Assert.That(refEntry["commentId"].ToString()).IsEqualTo("T:Bare");
     }
 
     /// <summary>
@@ -597,18 +591,12 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [NewMember("Run", RunMethodUid)] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var stream = new YamlStream();
-        using var reader = new StringReader(yaml);
-        stream.Load(reader);
+        var documents = TestYamlParser.ParseDocuments(yaml);
 
-        await Assert.That(stream.Documents).Count().IsEqualTo(1);
+        await Assert.That(documents).Count().IsEqualTo(1);
     }
 
-    /// <summary>
-    /// Non-ASCII characters in member names round-trip through the
-    /// scalar escape path -- UTF-8 emitters and YamlDotNet readers
-    /// agree on the encoding.
-    /// </summary>
+    /// <summary>Non-ASCII characters in member names round-trip through the scalar escape path in UTF-8 without corruption.</summary>
     /// <param name="name">Name containing non-ASCII codepoints.</param>
     /// <returns>A task representing the test execution.</returns>
     [Test]
@@ -624,9 +612,9 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [member] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var memberItem = (YamlMappingNode)((YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)]).Children[1];
+        var memberItem = (TestYamlParser.Mapping)((TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty]).Children[1];
 
-        await Assert.That(memberItem[new YamlScalarNode("name")].ToString()).IsEqualTo(name);
+        await Assert.That(memberItem[NameProperty].ToString()).IsEqualTo(name);
     }
 
     /// <summary>
@@ -648,11 +636,11 @@ public class DocfxYamlEmitterTests
         var type = TestData.ObjectType("Foo") with { Members = [.. members] };
 
         var yaml = DocfxYamlEmitter.Render(type).Lf();
-        var items = (YamlSequenceNode)ParseFirstDocument(yaml).Children[new YamlScalarNode(ItemsProperty)];
+        var items = (TestYamlParser.Sequence)ParseFirstDocument(yaml)[ItemsProperty];
 
         await Assert.That(items.Children).Count().IsEqualTo(LargeMemberCount + 1);
-        var typeItem = (YamlMappingNode)items.Children[0];
-        var children = (YamlSequenceNode)typeItem[new YamlScalarNode(ChildrenProperty)];
+        var typeItem = (TestYamlParser.Mapping)items.Children[0];
+        var children = (TestYamlParser.Sequence)typeItem[ChildrenProperty];
         await Assert.That(children.Children).Count().IsEqualTo(LargeMemberCount);
     }
 
@@ -674,28 +662,24 @@ public class DocfxYamlEmitterTests
     /// <summary>Reads the identifiers of the rendered reference sequence.</summary>
     /// <param name="references">Reference mapping nodes.</param>
     /// <returns>The identifiers in emission order.</returns>
-    private static string[] ReadReferenceUids(YamlSequenceNode references)
+    private static string[] ReadReferenceUids(TestYamlParser.Sequence references)
     {
         var uids = new string[references.Children.Count];
         for (var i = 0; i < uids.Length; i++)
         {
-            var reference = (YamlMappingNode)references.Children[i];
-            uids[i] = reference[new YamlScalarNode("uid")].ToString();
+            var reference = (TestYamlParser.Mapping)references.Children[i];
+            uids[i] = reference["uid"].ToString();
         }
 
         return uids;
     }
 
-    /// <summary>Parses <paramref name="yaml"/> with YamlDotNet and returns the root mapping node of the first (and only) document.</summary>
+    /// <summary>Parses <paramref name="yaml"/> and returns the root mapping node of the first document.</summary>
     /// <param name="yaml">YAML text to parse.</param>
     /// <returns>The root mapping node.</returns>
-    private static YamlMappingNode ParseFirstDocument(string yaml)
-    {
-        var stream = new YamlStream();
-        using var reader = new StringReader(yaml);
-        stream.Load(reader);
-        return (YamlMappingNode)stream.Documents[0].RootNode;
-    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static TestYamlParser.Mapping ParseFirstDocument(string yaml) =>
+        TestYamlParser.ParseSingleDocument(yaml);
 
     /// <summary>Builds a minimal <see cref="ApiMember"/> with the given name and UID.</summary>
     /// <param name="name">Member name.</param>

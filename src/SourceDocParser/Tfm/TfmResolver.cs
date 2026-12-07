@@ -110,7 +110,7 @@ public static class TfmResolver
             }
         }
 
-        if (selected is [_, ..])
+        if (selected.Count > 0)
         {
             return selected;
         }
@@ -148,7 +148,7 @@ public static class TfmResolver
     {
         ArgumentNullException.ThrowIfNull(availableTfms);
 
-        if (availableTfms is [])
+        if (availableTfms.Count == 0)
         {
             return false;
         }
@@ -182,7 +182,7 @@ public static class TfmResolver
         ArgumentException.ThrowIfNullOrWhiteSpace(targetTfm);
         ArgumentNullException.ThrowIfNull(availableTfms);
 
-        if (availableTfms is [])
+        if (availableTfms.Count == 0)
         {
             return [];
         }
@@ -263,7 +263,7 @@ public static class TfmResolver
         ArgumentException.ThrowIfNullOrWhiteSpace(libTfm);
         ArgumentNullException.ThrowIfNull(refsTfms);
 
-        if (refsTfms is [])
+        if (refsTfms.Count == 0)
         {
             return null;
         }
@@ -531,7 +531,7 @@ public static class TfmResolver
     /// </summary>
     /// <param name="tfm">TFM directory name to classify.</param>
     /// <returns>True for legacy-only TFMs; false for any supported modern .NET / netstandard / net462+ variant.</returns>
-    internal static bool IsLegacyOnlyTfm(string tfm) => tfm is [_, ..] && NuGetFramework.Parse(tfm) switch
+    internal static bool IsLegacyOnlyTfm(string tfm) => tfm.Length > 0 && NuGetFramework.Parse(tfm) switch
     {
         // Unparseable / unknown framework: treat as legacy so we
         // don't keep warning. The fetcher couldn't have picked

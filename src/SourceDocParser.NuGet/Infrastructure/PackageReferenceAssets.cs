@@ -224,7 +224,7 @@ internal static class PackageReferenceAssets
             version ??= reference.Version;
             using var download = await session.DownloadAsync(reference.Id, version, cancellationToken).ConfigureAwait(false);
             var reader = download.PackageReader!;
-            if (reference.PathPrefix is [_, ..])
+            if (reference.PathPrefix.Length > 0)
             {
                 AddPackagePrefix(session.PackagesPath, reader, reference.PathPrefix, references.References);
             }

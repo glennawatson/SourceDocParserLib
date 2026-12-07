@@ -14,7 +14,7 @@ namespace SourceDocParser.Merge;
 [System.Diagnostics.DebuggerDisplay("StreamingTypeMerger: {_byUid}")]
 public sealed class StreamingTypeMerger
 {
-    /// <summary>Initial capacity for the per-UID bucket dictionary; matches <see cref="TypeMerger.Merge"/>.</summary>
+    /// <summary>Initial capacity for the per-UID bucket dictionary; matches <see cref="TypeMerger.Merge(List{ApiCatalog})"/>.</summary>
     private const int InitialBucketCapacity = 4096;
 
     /// <summary>Initial capacity for each per-UID variant bucket.</summary>
@@ -55,7 +55,7 @@ public sealed class StreamingTypeMerger
             {
                 var type = types[i];
                 var uid = type.Uid;
-                if (uid is [])
+                if (uid.Length == 0)
                 {
                     continue;
                 }

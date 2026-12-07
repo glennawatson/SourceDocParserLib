@@ -27,8 +27,8 @@ internal static class ManagedAssemblyExtractor
         try
         {
             using var assemblyReader = new PEReader(stream, PEStreamOptions.LeaveOpen);
-            return assemblyReader is { HasMetadata: true, PEHeaders.CorHeader.Flags: var flags }
-                   && ((flags & CorFlags.ILOnly) == CorFlags.ILOnly);
+            return assemblyReader.HasMetadata
+                   && ((assemblyReader.PEHeaders.CorHeader!.Flags & CorFlags.ILOnly) == CorFlags.ILOnly);
         }
         catch (BadImageFormatException)
         {
@@ -52,7 +52,7 @@ internal static class ManagedAssemblyExtractor
             return false;
         }
 
-        if (entry.Name is [])
+        if (entry.Name.Length is 0)
         {
             return false;
         }

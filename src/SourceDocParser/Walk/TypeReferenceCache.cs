@@ -28,19 +28,15 @@ internal sealed class TypeReferenceCache
     private readonly Dictionary<ITypeSymbol, ApiTypeReference> _byType =
         [with(SymbolEqualityComparer.IncludeNullability)];
 
-    /// <summary>Gets or adds a cached reference for the specified type.</summary>
+    /// <summary>Gets or adds a cached reference built via <see cref="SymbolWalkerHelpers.BuildReference"/>.</summary>
     /// <param name="type">The type symbol to look up.</param>
-    /// <param name="builder">The factory used to create the reference on a cache miss.</param>
     /// <returns>A formatted <see cref="ApiTypeReference"/>.</returns>
-    internal ApiTypeReference GetOrAdd(ITypeSymbol type, Func<ITypeSymbol, ApiTypeReference> builder)
+    internal ApiTypeReference GetOrAdd(ITypeSymbol type)
     {
-        // GetValueRefOrAddDefault collapses TryGetValue + indexer-set
-        // into a single hash lookup; the ref lets us write into the
-        // dictionary's slot directly on a cache miss.
         ref var slot = ref CollectionsMarshal.GetValueRefOrAddDefault(_byType, type, out var exists);
         if (!exists)
         {
-            slot = builder(type);
+            slot = SymbolWalkerHelpers.BuildReference(type);
         }
 
         return slot!;

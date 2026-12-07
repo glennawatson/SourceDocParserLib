@@ -117,14 +117,14 @@ internal static class FrameworkReferencePackages
     /// <param name="version">Available package version.</param>
     /// <param name="frameworkVersion">Required framework release, or null for independent package versions.</param>
     /// <returns>True when the package version belongs to the requested family.</returns>
-    private static bool MatchesFrameworkVersion(NuGetVersion version, Version? frameworkVersion) =>
+    internal static bool MatchesFrameworkVersion(NuGetVersion version, Version? frameworkVersion) =>
         frameworkVersion is null || (version.Major == frameworkVersion.Major && version.Minor == frameworkVersion.Minor);
 
     /// <summary>Retains explicitly configured reference-pack versions.</summary>
     /// <param name="downloads">Selected reference packages.</param>
     /// <param name="id">Reference-pack identifier.</param>
     /// <returns>True when the reference pack has been selected.</returns>
-    private static bool ContainsDownload(List<DownloadDependency> downloads, string id)
+    internal static bool ContainsDownload(List<DownloadDependency> downloads, string id)
     {
         for (var i = 0; i < downloads.Count; i++)
         {
@@ -140,7 +140,7 @@ internal static class FrameworkReferencePackages
     /// <summary>Supplies the package contract for .NET Standard without overriding explicit pins.</summary>
     /// <param name="framework">Documentation framework.</param>
     /// <param name="dependencies">Direct package constraints.</param>
-    private static void AddStandardDependency(NuGetFramework framework, List<LibraryDependency> dependencies)
+    internal static void AddStandardDependency(NuGetFramework framework, List<LibraryDependency> dependencies)
     {
         var version = framework.Version.Major >= ExpandedStandardMajorVersion ? "2.0.3" : "1.6.1";
         AddImplicitDependency(StandardLibrary, version, dependencies);
@@ -150,7 +150,7 @@ internal static class FrameworkReferencePackages
     /// <param name="id">Framework contract package.</param>
     /// <param name="version">Minimum contract version.</param>
     /// <param name="dependencies">Direct package constraints.</param>
-    private static void AddImplicitDependency(string id, string version, List<LibraryDependency> dependencies)
+    internal static void AddImplicitDependency(string id, string version, List<LibraryDependency> dependencies)
     {
         for (var i = 0; i < dependencies.Count; i++)
         {

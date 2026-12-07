@@ -44,14 +44,18 @@ internal static class SourceLinkJsonParser
         foreach (var property in documents.EnumerateObject())
         {
             var localPattern = property.Name;
-            if (localPattern is not [_, ..]
-                || property.Value.ValueKind is not JsonValueKind.String
-                || property.Value.GetString() is not [_, ..] urlPattern)
+            if (localPattern.Length == 0 || property.Value.ValueKind is not JsonValueKind.String)
             {
                 continue;
             }
 
-            if (localPattern is [.., '*'] && urlPattern is [.., '*'])
+            var urlPattern = property.Value.GetString()!;
+            if (urlPattern.Length == 0)
+            {
+                continue;
+            }
+
+            if (localPattern.EndsWith('*') && urlPattern.EndsWith('*'))
             {
                 yield return new(
                     LocalPrefix: localPattern[..^1],

@@ -4,7 +4,6 @@
 
 using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using SourceDocParser.Model;
 using SourceDocParser.XmlDoc;
 using SourceDocParser.Zensical.Options;
@@ -14,17 +13,14 @@ using SourceDocParser.Zensical.Routing;
 namespace SourceDocParser.Zensical;
 
 /// <summary>
-/// <see cref="IDocumentationEmitter"/> implementation that renders the
-/// merged catalog as a flat tree of Zensical/mkdocs Material Markdown
-/// pages -- one page per type, plus one overload-group page per
-/// distinct member name. Sequential write loop: the merge pass already
-/// happened so there's no concurrency benefit, and File.WriteAllText
-/// over ~30k small files is plenty fast.
+/// <see cref="IGroupedDocumentationEmitter"/> implementation that renders API metadata as Zensical / MkDocs
+/// Material Markdown using configurable page layouts (per-member, per-category, per-type, per-namespace,
+/// or per-package) and optional page-count budgets.
 /// </summary>
 [System.Diagnostics.DebuggerDisplay("ZensicalDocumentationEmitter: {_options}")]
-public sealed class ZensicalDocumentationEmitter : IPackageDocumentationEmitter
+public sealed class ZensicalDocumentationEmitter : IGroupedDocumentationEmitter
 {
-    /// <summary>Emitter tunables (per-package routing, BCL link base URL).</summary>
+    /// <summary>Emitter tunables (layout, budget, per-package routing, BCL link base URL).</summary>
     private readonly ZensicalEmitterOptions _options;
 
     /// <summary>Initializes a new instance of the <see cref="ZensicalDocumentationEmitter"/> class with the legacy flat-namespace layout.</summary>
@@ -34,12 +30,16 @@ public sealed class ZensicalDocumentationEmitter : IPackageDocumentationEmitter
     }
 
     /// <summary>Initializes a new instance of the <see cref="ZensicalDocumentationEmitter"/> class.</summary>
-    /// <param name="options">Routing rules + cross-link tunables.</param>
+    /// <param name="options">Layout, routing rules, and cross-link tunables.</param>
     public ZensicalDocumentationEmitter(ZensicalEmitterOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
     }
+
+    /// <inheritdoc />
+    public MetadataGroupingOptions GroupingOptions =>
+        _options.ToGroupingOptions(ZensicalCatalogIndexes.ObjectInheritedUids);
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -58,223 +58,114 @@ public sealed class ZensicalDocumentationEmitter : IPackageDocumentationEmitter
         ArgumentNullException.ThrowIfNull(packages);
         ArgumentNullException.ThrowIfNull(sink);
 
-        var indexes = ZensicalCatalogIndexes.Build(types);
-        var emittedUids = BuildEmittedUidSet(types, _options);
-        var resolver = new ZensicalCrefResolver(emittedUids, _options);
-        var converter = new XmlDocToMarkdown(resolver);
-        var runOptions = _options with { Resolver = resolver };
-        var context = new ZensicalEmitContext(runOptions, indexes, emittedUids, converter, sink);
+        var grouped = MetadataGrouper.Instance.Group(types, packages, GroupingOptions);
+        return EmitGroupedAsync(grouped, sink, cancellationToken);
+    }
 
-        var pages = WriteTypeAndMemberPages(types, context, cancellationToken);
-        pages += LandingPageEmitter.EmitAll(types, context, packages);
+    /// <inheritdoc />
+    public Task<int> EmitGroupedAsync(GroupedApiMetadata metadata, IPageSink sink, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentNullException.ThrowIfNull(sink);
+
+        var resolvedLayout = ZensicalPagePlanner.ResolveLayout(metadata, _options);
+        var indexes = ZensicalCatalogIndexes.Wrap(metadata.Indexes);
+        var resolver = new ZensicalCrefResolver(metadata.DocumentedUids, _options);
+        var converter = new XmlDocToMarkdown(resolver);
+        var runOptions = _options with { Layout = resolvedLayout, Resolver = resolver };
+        var context = new ZensicalEmitContext(runOptions, indexes, converter, sink);
+
+        var pages = resolvedLayout switch
+        {
+            ZensicalPageLayout.PackagePages => ConsolidatedPageEmitter.EmitPackagePages(metadata.Packages, context, cancellationToken),
+            ZensicalPageLayout.NamespacePages => ConsolidatedPageEmitter.EmitNamespacePages(metadata.Packages, context, cancellationToken),
+            _ => EmitTypeLevelLayout(metadata.Packages, resolvedLayout, context, cancellationToken),
+        };
+
         return Task.FromResult(pages);
     }
 
     /// <summary>
-    /// Builds the set of UIDs the emitter is producing pages for --
-    /// types that survive the routing + compiler-generated filter,
-    /// plus the UIDs of every non-compiler-generated member on each
-    /// surviving type (for object and union shapes), plus enum-value
-    /// UIDs. The Zensical cref resolver consults this set so cref
-    /// references that point at non-emitted symbols fall through to
-    /// inline code instead of broken autoref links.
+    /// Builds the frozen set of UIDs the emitter produces anchors for. Retained for internal test callers;
+    /// delegates filtering and UID collection to <see cref="MetadataGrouper"/>.
     /// </summary>
-    /// <param name="types">All canonical types about to be considered for emission.</param>
+    /// <param name="types">All canonical types considered for emission.</param>
     /// <param name="options">Routing + cross-link tunables.</param>
-    /// <returns>The frozen set of UIDs the emitter will produce anchors for.</returns>
+    /// <returns>The frozen set of documented UIDs.</returns>
     internal static FrozenSet<string> BuildEmittedUidSet(ApiType[] types, ZensicalEmitterOptions options)
     {
-        var hasRouting = options.PackageRouting is [_, ..];
-        var collected = new HashSet<string>(types.Length, StringComparer.Ordinal);
-        for (var i = 0; i < types.Length; i++)
-        {
-            var type = types[i];
-            if (ShouldSkipType(type, hasRouting, options))
-            {
-                continue;
-            }
-
-            if (type.Uid is { Length: > 0 })
-            {
-                _ = collected.Add(type.Uid);
-            }
-
-            CollectMemberUids(type, collected);
-        }
-
-        return collected.ToFrozenSet(StringComparer.Ordinal);
+        var grouped = MetadataGrouper.Instance.Group(types, [], options.ToGroupingOptions([]));
+        return grouped.DocumentedUids.ToFrozenSet(StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Walks <paramref name="types"/>, applies the routing + compiler-
-    /// generated filter, and writes the type and member pages for
-    /// each survivor. Split out of
-    /// <see cref="EmitAsync(ApiType[], IPageSink, CancellationToken)"/>
-    /// so the orchestrator method stays at low cyclomatic complexity.
-    /// </summary>
-    /// <param name="types">All canonical types about to be considered for emission.</param>
-    /// <param name="context">Render context built once for the run; carries the destination sink.</param>
-    /// <param name="cancellationToken">Cancellation token observed between types.</param>
-    /// <returns>The page count for the type and member emit phase.</returns>
-    private static int WriteTypeAndMemberPages(
-        ApiType[] types,
+    /// <summary>Emits type pages, optional member/category subpages, and package/namespace landing pages.</summary>
+    /// <param name="packages">Grouped packages.</param>
+    /// <param name="resolvedLayout">Effective type-level layout.</param>
+    /// <param name="context">Shared emit context.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Total pages written.</returns>
+    private static int EmitTypeLevelLayout(
+        ApiPackageGroup[] packages,
+        ZensicalPageLayout resolvedLayout,
         ZensicalEmitContext context,
         CancellationToken cancellationToken)
     {
         var pages = 0;
-        var hasRouting = context.Options.PackageRouting is [_, ..];
-        for (var i = 0; i < types.Length; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var type = types[i];
-            if (ShouldSkipType(type, hasRouting, context.Options))
-            {
-                continue;
-            }
+        var minMembers = context.Options.MinimumMembersForSeparatePages;
 
-            // The type page and every member-overload page share the
-            // same raw type and converter so each XML fragment is
-            // converted exactly once.
-            TypePageEmitter.Render(type, context);
-            pages++;
-            pages += EmitMemberPages(type, context);
+        for (var p = 0; p < packages.Length; p++)
+        {
+            var namespaces = packages[p].Namespaces;
+            for (var n = 0; n < namespaces.Length; n++)
+            {
+                var types = namespaces[n].Types;
+                for (var t = 0; t < types.Length; t++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var typeGroup = types[t];
+                    TypePageEmitter.RenderGrouped(typeGroup, resolvedLayout, context);
+                    pages++;
+
+                    if (ZensicalPagePlanner.ShouldSplitMemberSubpages(typeGroup, resolvedLayout, minMembers))
+                    {
+                        pages += EmitMemberSubpages(typeGroup, resolvedLayout, context);
+                    }
+                }
+            }
         }
 
+        pages += LandingPageEmitter.EmitGrouped(packages, context);
         return pages;
     }
 
-    /// <summary>
-    /// Returns true when <paramref name="type"/> should be skipped:
-    /// either it's outside the configured package routing scope or
-    /// its name is a compiler-generated artefact.
-    /// </summary>
-    /// <param name="type">Candidate type.</param>
-    /// <param name="hasRouting">Whether package routing is configured.</param>
-    /// <param name="options">Emitter options carrying the routing rules.</param>
-    /// <returns>True when the type should be skipped.</returns>
-    private static bool ShouldSkipType(ApiType type, bool hasRouting, ZensicalEmitterOptions options)
+    /// <summary>Emits either per-overload-group subpages or per-member-category subpages for <paramref name="typeGroup"/>.</summary>
+    /// <param name="typeGroup">Type whose members are split into subpages.</param>
+    /// <param name="resolvedLayout">Effective layout.</param>
+    /// <param name="context">Shared emit context.</param>
+    /// <returns>Number of subpages written.</returns>
+    private static int EmitMemberSubpages(
+        ApiTypeGroup typeGroup,
+        ZensicalPageLayout resolvedLayout,
+        ZensicalEmitContext context)
     {
-        if (hasRouting && PackageRouter.ResolveFolder(type.AssemblyName, options.PackageRouting) is null)
+        if (resolvedLayout == ZensicalPageLayout.MemberKindPages)
         {
-            return true;
-        }
-
-        return ZensicalEmitterHelpers.IsCompilerGeneratedMemberName(type.Name);
-    }
-
-    /// <summary>Adds the UIDs of <paramref name="type"/>'s members (non- compiler-generated) and enum values to <paramref name="collected"/>.</summary>
-    /// <param name="type">Owning type.</param>
-    /// <param name="collected">Destination UID set.</param>
-    private static void CollectMemberUids(ApiType type, HashSet<string> collected)
-    {
-        switch (type)
-        {
-            case ApiObjectType obj:
-                {
-                    AddMemberUids(obj.Members, collected);
-                    return;
-                }
-
-            case ApiUnionType union:
-                {
-                    AddMemberUids(union.Members, collected);
-                    return;
-                }
-
-            case ApiEnumType enumType:
-                {
-                    AddEnumValueUids(enumType.Values, collected);
-                    return;
-                }
-
-            default:
-                return;
-        }
-    }
-
-    /// <summary>Adds non-compiler-generated member UIDs to <paramref name="collected"/>.</summary>
-    /// <param name="members">Members to scan.</param>
-    /// <param name="collected">Destination UID set.</param>
-    private static void AddMemberUids(ApiMember[] members, HashSet<string> collected)
-    {
-        for (var i = 0; i < members.Length; i++)
-        {
-            var m = members[i];
-            if (!ZensicalEmitterHelpers.IsCompilerGeneratedMemberName(m.Name) && m.Uid is { Length: > 0 })
+            var categories = typeGroup.MembersByKind;
+            for (var k = 0; k < categories.Length; k++)
             {
-                _ = collected.Add(m.Uid);
-            }
-        }
-    }
-
-    /// <summary>Adds enum-value UIDs to <paramref name="collected"/>.</summary>
-    /// <param name="values">Enum values to scan.</param>
-    /// <param name="collected">Destination UID set.</param>
-    private static void AddEnumValueUids(ApiEnumValue[] values, HashSet<string> collected)
-    {
-        for (var i = 0; i < values.Length; i++)
-        {
-            var v = values[i];
-            if (v.Uid is { Length: > 0 })
-            {
-                _ = collected.Add(v.Uid);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Emits one Markdown page per overload group on the supplied type.
-    /// Only object and union types contribute member pages -- enums and
-    /// delegates are typed away from this code path entirely, so there's
-    /// no per-call kind check needed. Members are bucketed by name;
-    /// the bucket dictionary is pre-sized to the member count, which
-    /// is a tight upper bound on the distinct names.
-    /// </summary>
-    /// <param name="type">Type whose members to emit pages for.</param>
-    /// <param name="context">Render context -- supplies routing options, the doc converter, and the destination sink.</param>
-    /// <returns>Total page count written.</returns>
-    private static int EmitMemberPages(ApiType type, ZensicalEmitContext context)
-    {
-        var members = type switch
-        {
-            ApiObjectType o => o.Members,
-            ApiUnionType u => u.Members,
-            _ => null,
-        };
-
-        if (members is not { Length: > 0 })
-        {
-            return 0;
-        }
-
-        var groups = new Dictionary<string, List<ApiMember>>(capacity: members.Length, StringComparer.Ordinal);
-        for (var i = 0; i < members.Length; i++)
-        {
-            var member = members[i];
-
-            // Property and event accessors are emitted by Roslyn as
-            // standalone methods named `<get_Foo>k__BackingField` /
-            // `get_Foo` etc. The angle-bracketed forms catch backing
-            // fields and similar artefacts; the get_/set_/add_/remove_
-            // pattern catches accessors which the property/event page
-            // already covers.
-            if (ZensicalEmitterHelpers.IsCompilerGeneratedMemberName(member.Name))
-            {
-                continue;
+                MemberKindPageEmitter.Render(typeGroup.Type, in categories[k], context);
             }
 
-            ref var bucket = ref CollectionsMarshal.GetValueRefOrAddDefault(groups, member.Name, out _);
-            bucket ??= [];
-            bucket.Add(member);
+            return categories.Length;
         }
 
-        var pages = 0;
-        foreach (var group in groups)
+        var groups = typeGroup.OverloadGroups;
+        for (var g = 0; g < groups.Length; g++)
         {
-            MemberPageEmitter.Render(type, group.Key, [.. group.Value], context);
-            pages++;
+            var group = groups[g];
+            MemberPageEmitter.Render(typeGroup.Type, group.Name, group.Overloads, context);
         }
 
-        return pages;
+        return groups.Length;
     }
 }

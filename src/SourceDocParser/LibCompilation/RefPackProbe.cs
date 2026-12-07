@@ -51,7 +51,7 @@ internal static class RefPackProbe
         ArgumentNullException.ThrowIfNull(packRoots);
         ArgumentNullException.ThrowIfNull(compatibleTfms);
 
-        if (packRoots is [] || compatibleTfms is [])
+        if (packRoots.Count == 0 || compatibleTfms.Count == 0)
         {
             return [];
         }
@@ -141,6 +141,7 @@ internal static class RefPackProbe
     /// <summary>Wraps <see cref="Directory.GetDirectories(string)"/> with permission/IO error suppression so a single unreadable pack folder doesn't break discovery.</summary>
     /// <param name="dir">The directory to enumerate.</param>
     /// <returns>The subdirectory paths, or an empty array on error.</returns>
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "OS permission and concurrent directory-removal races cannot be triggered deterministically across all platforms.")]
     private static string[] SafeGetDirectories(string dir)
     {
         try

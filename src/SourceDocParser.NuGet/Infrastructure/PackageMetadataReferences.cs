@@ -51,6 +51,109 @@ internal static class PackageMetadataReferences
         CompleteReferences(assets, target, GetSelectionFramework(assets, framework), pending, selected, references);
     }
 
+    /// <summary>Uses only the compatibility imports recorded for the selected target.</summary>
+    /// <param name="assets">The restore model containing target imports.</param>
+    /// <param name="framework">The original documentation framework.</param>
+    /// <returns>The framework used for package asset compatibility.</returns>
+    internal static NuGetFramework GetSelectionFramework(LockFile assets, NuGetFramework framework)
+    {
+        if (assets.PackageSpec is not { } spec)
+        {
+            return framework;
+        }
+
+        for (var i = 0; i < spec.TargetFrameworks.Count; i++)
+        {
+            var target = spec.TargetFrameworks[i];
+            if (!target.FrameworkName.GetShortFolderName().Equals(framework.GetShortFolderName(), StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (target.FrameworkName is AssetTargetFallbackFramework or FallbackFramework)
+            {
+                return target.FrameworkName;
+            }
+
+            if (target.Imports.IsDefaultOrEmpty)
+            {
+                return framework;
+            }
+
+            return target.AssetTargetFallback
+                ? new AssetTargetFallbackFramework(framework, target.Imports)
+                : new FallbackFramework(framework, target.Imports);
+        }
+
+        return framework;
+    }
+
+    /// <summary>Adds managed assets from one compatible reference or library group.</summary>
+    /// <param name="directory">The selected package installation.</param>
+    /// <param name="group">The compatible asset group, when present.</param>
+    /// <param name="candidates">Candidate references; existing reference assets take precedence.</param>
+    internal static void AddCandidates(string directory, FrameworkSpecificGroup? group, Dictionary<string, string> candidates)
+    {
+        if (group is null)
+        {
+            return;
+        }
+
+        foreach (var asset in group.Items)
+        {
+            if (!asset.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var path = Path.GetFullPath(Path.Combine(directory, asset));
+            if (ReadAssemblyName(path) is { } name)
+            {
+                _ = candidates.TryAdd(name, path);
+            }
+        }
+    }
+
+    /// <summary>Locates the exact package version recorded in the selected graph.</summary>
+    /// <param name="assets">The graph and its package folders.</param>
+    /// <param name="library">The selected package version.</param>
+    /// <returns>The existing installation directory, or null for unavailable or non-package entries.</returns>
+    internal static string? FindPackageDirectory(LockFile assets, LockFileTargetLibrary library)
+    {
+        if (!string.Equals(library.Type, PackageKind, StringComparison.OrdinalIgnoreCase) || assets.GetLibrary(library.Name, library.Version) is not { } package)
+        {
+            return null;
+        }
+
+        for (var i = 0; i < assets.PackageFolders.Count; i++)
+        {
+            var directory = Path.GetFullPath(Path.Combine(assets.PackageFolders[i].Path, package.Path));
+            if (Directory.Exists(directory))
+            {
+                return directory;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Reads the identity of a managed candidate assembly.</summary>
+    /// <param name="path">The candidate path.</param>
+    /// <returns>The assembly name, or null for native binaries and modules.</returns>
+    internal static string? ReadAssemblyName(string path)
+    {
+        using var stream = File.OpenRead(path);
+        if (!ManagedAssemblyExtractor.IsManagedAssembly(stream))
+        {
+            return null;
+        }
+
+        stream.Position = 0;
+        using var image = new PEReader(stream);
+        var metadata = image.GetMetadataReader();
+        return metadata.IsAssembly ? metadata.GetString(metadata.GetAssemblyDefinition().Name) : null;
+    }
+
     /// <summary>Completes only references required by the documented API signatures.</summary>
     /// <param name="assets">The restored package graph.</param>
     /// <param name="target">The selected framework and runtime graph.</param>
@@ -127,43 +230,6 @@ internal static class PackageMetadataReferences
         return result;
     }
 
-    /// <summary>Uses only the compatibility imports recorded for the selected target.</summary>
-    /// <param name="assets">The restore model containing target imports.</param>
-    /// <param name="framework">The original documentation framework.</param>
-    /// <returns>The framework used for package asset compatibility.</returns>
-    private static NuGetFramework GetSelectionFramework(LockFile assets, NuGetFramework framework)
-    {
-        if (assets.PackageSpec is not { } spec)
-        {
-            return framework;
-        }
-
-        for (var i = 0; i < spec.TargetFrameworks.Count; i++)
-        {
-            var target = spec.TargetFrameworks[i];
-            if (!target.FrameworkName.GetShortFolderName().Equals(framework.GetShortFolderName(), StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (target.FrameworkName is AssetTargetFallbackFramework or FallbackFramework)
-            {
-                return target.FrameworkName;
-            }
-
-            if (target.Imports.IsDefaultOrEmpty)
-            {
-                return framework;
-            }
-
-            return target.AssetTargetFallback
-                ? new AssetTargetFallbackFramework(framework, target.Imports)
-                : new FallbackFramework(framework, target.Imports);
-        }
-
-        return framework;
-    }
-
     /// <summary>Finds compatible candidate assets only in packages selected by the target graph.</summary>
     /// <param name="assets">The restored graph.</param>
     /// <param name="target">The selected framework and runtime.</param>
@@ -183,15 +249,15 @@ internal static class PackageMetadataReferences
             FrameworkSpecificGroup[] referenceGroups = [.. reader.GetItems(ReferenceFolder)];
             FrameworkSpecificGroup[] libraryGroups = [.. reader.GetReferenceItems()];
             var manualGroups = GetManualGroups(reader);
-            var referenceGroup = NuGetFrameworkUtility.GetNearest(referenceGroups, framework, static group => group.TargetFramework);
-            var libraryGroup = NuGetFrameworkUtility.GetNearest(libraryGroups, framework, static group => group.TargetFramework);
-            var manualGroup = NuGetFrameworkUtility.GetNearest(manualGroups, framework, static group => group.TargetFramework);
+            var referenceGroup = GetNearestGroup(referenceGroups, framework);
+            var libraryGroup = GetNearestGroup(libraryGroups, framework);
+            var manualGroup = GetNearestGroup(manualGroups, framework);
             if (referenceGroup is null && libraryGroup is null && manualGroup is null && framework is AssetTargetFallbackFramework fallback)
             {
                 var fallbackFramework = fallback.AsFallbackFramework();
-                referenceGroup = NuGetFrameworkUtility.GetNearest(referenceGroups, fallbackFramework, static group => group.TargetFramework);
-                libraryGroup = NuGetFrameworkUtility.GetNearest(libraryGroups, fallbackFramework, static group => group.TargetFramework);
-                manualGroup = NuGetFrameworkUtility.GetNearest(manualGroups, fallbackFramework, static group => group.TargetFramework);
+                referenceGroup = GetNearestGroup(referenceGroups, fallbackFramework);
+                libraryGroup = GetNearestGroup(libraryGroups, fallbackFramework);
+                manualGroup = GetNearestGroup(manualGroups, fallbackFramework);
             }
 
             AddCandidates(directory, referenceGroup, candidates);
@@ -201,6 +267,14 @@ internal static class PackageMetadataReferences
 
         return candidates;
     }
+
+    /// <summary>Selects the nearest compatible framework group from <paramref name="groups"/>.</summary>
+    /// <param name="groups">Candidate framework-specific groups.</param>
+    /// <param name="framework">Target framework to match against.</param>
+    /// <returns>The nearest compatible group, or null when none match.</returns>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static FrameworkSpecificGroup? GetNearestGroup(FrameworkSpecificGroup[] groups, NuGetFramework framework) =>
+        NuGetFrameworkUtility.GetNearest(groups, framework, static group => group.TargetFramework);
 
     /// <summary>Finds only framework-scoped manual reference groups.</summary>
     /// <param name="reader">The selected package reader.</param>
@@ -217,71 +291,5 @@ internal static class PackageMetadataReferences
         }
 
         return [.. result];
-    }
-
-    /// <summary>Adds managed assets from one compatible reference or library group.</summary>
-    /// <param name="directory">The selected package installation.</param>
-    /// <param name="group">The compatible asset group, when present.</param>
-    /// <param name="candidates">Candidate references; existing reference assets take precedence.</param>
-    private static void AddCandidates(string directory, FrameworkSpecificGroup? group, Dictionary<string, string> candidates)
-    {
-        if (group is null)
-        {
-            return;
-        }
-
-        foreach (var asset in group.Items)
-        {
-            if (!asset.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var path = Path.GetFullPath(Path.Combine(directory, asset));
-            if (ReadAssemblyName(path) is { } name)
-            {
-                _ = candidates.TryAdd(name, path);
-            }
-        }
-    }
-
-    /// <summary>Locates the exact package version recorded in the selected graph.</summary>
-    /// <param name="assets">The graph and its package folders.</param>
-    /// <param name="library">The selected package version.</param>
-    /// <returns>The existing installation directory, or null for unavailable or non-package entries.</returns>
-    private static string? FindPackageDirectory(LockFile assets, LockFileTargetLibrary library)
-    {
-        if (!string.Equals(library.Type, PackageKind, StringComparison.OrdinalIgnoreCase) || assets.GetLibrary(library.Name, library.Version) is not { } package)
-        {
-            return null;
-        }
-
-        for (var i = 0; i < assets.PackageFolders.Count; i++)
-        {
-            var directory = Path.GetFullPath(Path.Combine(assets.PackageFolders[i].Path, package.Path));
-            if (Directory.Exists(directory))
-            {
-                return directory;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>Reads the identity of a managed candidate assembly.</summary>
-    /// <param name="path">The candidate path.</param>
-    /// <returns>The assembly name, or null for native binaries and modules.</returns>
-    private static string? ReadAssemblyName(string path)
-    {
-        using var stream = File.OpenRead(path);
-        if (!ManagedAssemblyExtractor.IsManagedAssembly(stream))
-        {
-            return null;
-        }
-
-        stream.Position = 0;
-        using var image = new PEReader(stream);
-        var metadata = image.GetMetadataReader();
-        return metadata.IsAssembly ? metadata.GetString(metadata.GetAssemblyDefinition().Name) : null;
     }
 }

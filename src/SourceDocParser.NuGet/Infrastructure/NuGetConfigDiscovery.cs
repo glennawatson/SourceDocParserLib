@@ -34,16 +34,30 @@ internal static class NuGetConfigDiscovery
     /// </summary>
     /// <param name="workingFolder">Repository / project root to start the walk from.</param>
     /// <returns>Candidate config paths in NuGet precedence order.</returns>
-    internal static IEnumerable<string> EnumerateConfigPaths(string workingFolder)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static IEnumerable<string> EnumerateConfigPaths(string workingFolder) =>
+        EnumerateConfigPaths(
+            workingFolder,
+            NuGetGlobalCache.GetUserNuGetConfigPaths(),
+            NuGetGlobalCache.GetMachineNuGetConfigPaths());
+
+    /// <summary>Yields every <c>nuget.config</c> path NuGet would consult using explicit user and machine candidate sets.</summary>
+    /// <param name="workingFolder">Repository / project root to start the walk from.</param>
+    /// <param name="userScoped">User-scoped config candidate paths.</param>
+    /// <param name="machineScoped">Machine-scoped config paths.</param>
+    /// <returns>Candidate config paths in NuGet precedence order.</returns>
+    internal static IEnumerable<string> EnumerateConfigPaths(string workingFolder, string[] userScoped, string[] machineScoped)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workingFolder);
+        ArgumentNullException.ThrowIfNull(userScoped);
+        ArgumentNullException.ThrowIfNull(machineScoped);
 
         return Iterator();
 
         IEnumerable<string> Iterator()
         {
             var dir = Path.GetFullPath(workingFolder);
-            while (dir is [_, ..])
+            while (true)
             {
                 for (var i = 0; i < _configFileNames.Length; i++)
                 {
@@ -66,7 +80,6 @@ internal static class NuGetConfigDiscovery
                 dir = parent;
             }
 
-            var userScoped = NuGetGlobalCache.GetUserNuGetConfigPaths();
             for (var i = 0; i < userScoped.Length; i++)
             {
                 if (File.Exists(userScoped[i]))
@@ -75,7 +88,6 @@ internal static class NuGetConfigDiscovery
                 }
             }
 
-            var machineScoped = NuGetGlobalCache.GetMachineNuGetConfigPaths();
             for (var i = 0; i < machineScoped.Length; i++)
             {
                 yield return machineScoped[i];
@@ -172,9 +184,19 @@ internal static class NuGetConfigDiscovery
     /// <param name="workingFolder">Repository / project root to start the walk from.</param>
     /// <param name="cancellationToken">Token observed across each parse.</param>
     /// <returns>Ordered, deduplicated package sources -- first entry has highest discovery precedence.</returns>
-    internal static async Task<PackageSource[]> ResolvePackageSourcesAsync(string workingFolder, CancellationToken cancellationToken)
+    internal static Task<PackageSource[]> ResolvePackageSourcesAsync(string workingFolder, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workingFolder);
+        return ResolvePackageSourcesAsync(EnumerateConfigPaths(workingFolder), cancellationToken);
+    }
+
+    /// <summary>Merges <c>packageSources</c> across an explicit ordered sequence of configuration files.</summary>
+    /// <param name="configPaths">Ordered configuration file paths from most-specific to least-specific.</param>
+    /// <param name="cancellationToken">Token observed across each parse.</param>
+    /// <returns>Ordered, deduplicated package sources -- first entry has highest discovery precedence.</returns>
+    internal static async Task<PackageSource[]> ResolvePackageSourcesAsync(IEnumerable<string> configPaths, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(configPaths);
 
         // Walk most-specific first so closer files' adds upsert
         // first (their value wins via the seenKeys gate). Stop
@@ -184,7 +206,7 @@ internal static class NuGetConfigDiscovery
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var merged = new List<PackageSource>();
 
-        foreach (var configPath in EnumerateConfigPaths(workingFolder))
+        foreach (var configPath in configPaths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var fileResult = await PackageSourcesReader.ReadPackageSourcesAsync(configPath, cancellationToken).ConfigureAwait(false);

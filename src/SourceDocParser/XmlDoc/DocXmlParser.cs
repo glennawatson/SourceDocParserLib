@@ -95,8 +95,7 @@ internal static class DocXmlParser
             "summary" => state with { Summary = scanner.ReadInnerSpan().ToString() },
             "remarks" => state with { Remarks = scanner.ReadInnerSpan().ToString() },
             "returns" => state with { Returns = scanner.ReadInnerSpan().ToString() },
-            "value" => state with { Value = scanner.ReadInnerSpan().ToString() },
-            _ => state
+            _ => state with { Value = scanner.ReadInnerSpan().ToString() },
         };
 
     /// <summary>Handles the <c>param</c> tag.</summary>

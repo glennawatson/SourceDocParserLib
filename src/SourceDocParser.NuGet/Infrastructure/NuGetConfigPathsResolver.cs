@@ -48,6 +48,22 @@ internal static class NuGetConfigPathsResolver
         ];
     }
 
+    /// <summary>Resolves the machine-wide NuGet configuration directory root for the target platform.</summary>
+    /// <param name="isWindows">True to follow the Windows layout.</param>
+    /// <param name="commonAppData">Resolved <c>%ProgramData%</c> folder (Windows only); null/empty allowed.</param>
+    /// <returns>The machine config directory root, or empty when unavailable.</returns>
+    internal static string GetMachineRoot(bool isWindows, string? commonAppData)
+    {
+        if (!isWindows)
+        {
+            return "/etc/opt/NuGet/Config";
+        }
+
+        return !TextHelpers.HasValue(commonAppData)
+            ? string.Empty
+            : Path.Combine(commonAppData, ConfigurationDirectoryName, "Config");
+    }
+
     /// <summary>
     /// Returns every <c>*.config</c> file under
     /// <paramref name="root"/>, sorted ordinal -- the same shape

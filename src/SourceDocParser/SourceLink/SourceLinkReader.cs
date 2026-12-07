@@ -104,7 +104,7 @@ internal sealed class SourceLinkReader : IDisposable
                 return new SourceLocation(path, sp.StartLine);
             }
         }
-        catch (Exception exception) when (exception is BadImageFormatException or ArgumentOutOfRangeException)
+        catch (BadImageFormatException)
         {
             // Bad token or malformed PDB row.
         }

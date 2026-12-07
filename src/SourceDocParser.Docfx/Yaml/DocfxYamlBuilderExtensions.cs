@@ -205,7 +205,7 @@ internal static class DocfxYamlBuilderExtensions
             ApiTypeReference[] references,
             HashSet<string> internalUids)
         {
-            if (references is [])
+            if (references.Length == 0)
             {
                 return sb;
             }
@@ -231,7 +231,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendScalar(string value)
         {
-            if (value is [])
+            if (value.Length == 0)
             {
                 return sb.Append("''");
             }
@@ -255,7 +255,7 @@ internal static class DocfxYamlBuilderExtensions
             }
 
             var uids = MemberUidProjection.CollectSortedChildUids(members);
-            if (uids is [])
+            if (uids.Length == 0)
             {
                 return sb;
             }
@@ -280,7 +280,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <param name="ns">Namespace text (empty for global).</param>
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendNamespace(string ns) =>
-            ns is [] ? sb : sb.Append("  namespace: ").AppendScalar(ns).AppendLine();
+            ns.Length == 0 ? sb : sb.Append("  namespace: ").AppendScalar(ns).AppendLine();
 
         /// <summary>
         /// Writes the inheritance / implements blocks. No-op for delegate
@@ -291,11 +291,10 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendInheritance(ApiType type) => type switch
         {
-            ApiObjectType or ApiUnionType => sb
+            ApiEnumType or ApiDelegateType => sb.AppendBaseType(DocfxWellKnownBases.For(type)),
+            _ => sb
                 .AppendBaseType(type.BaseType ?? DocfxWellKnownBases.For(type))
                 .AppendImplements(type.Interfaces),
-            ApiEnumType or ApiDelegateType => sb.AppendBaseType(DocfxWellKnownBases.For(type)),
-            _ => sb,
         };
 
         /// <summary>Writes the single-entry <c>inheritance:</c> block.</summary>
@@ -313,7 +312,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendImplements(ApiTypeReference[] interfaces)
         {
-            if (interfaces is [])
+            if (interfaces.Length == 0)
             {
                 return sb;
             }
@@ -332,7 +331,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal StringBuilder AppendInterface(ApiTypeReference iface) =>
-            sb.Append("  - ").AppendScalar(iface is { Uid: [_, ..] uid } ? CommentIdPrefix.Strip(uid) : iface.DisplayName).AppendLine();
+            sb.Append("  - ").AppendScalar(iface.Uid.Length > 0 ? CommentIdPrefix.Strip(iface.Uid) : iface.DisplayName).AppendLine();
 
         /// <summary>
         /// Writes the <c>derivedClasses:</c> block listing immediate
@@ -345,7 +344,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendDerivedClasses(ApiTypeReference[] derived)
         {
-            if (derived is [])
+            if (derived.Length == 0)
             {
                 return sb;
             }
@@ -354,7 +353,7 @@ internal static class DocfxYamlBuilderExtensions
             for (var i = 0; i < derived.Length; i++)
             {
                 var reference = derived[i];
-                _ = sb.Append("  - ").AppendScalar(reference.Uid is [_, ..] uid ? CommentIdPrefix.Strip(uid) : reference.DisplayName).AppendLine();
+                _ = sb.Append("  - ").AppendScalar(reference.Uid.Length > 0 ? CommentIdPrefix.Strip(reference.Uid) : reference.DisplayName).AppendLine();
             }
 
             return sb;
@@ -369,7 +368,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendInheritedMembers(string[] inherited)
         {
-            if (inherited is [])
+            if (inherited.Length == 0)
             {
                 return sb;
             }
@@ -392,7 +391,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendExtensionMethods(ApiMember[] extensions)
         {
-            if (extensions is [])
+            if (extensions.Length == 0)
             {
                 return sb;
             }
@@ -417,7 +416,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendExtensionBlocks(ApiExtensionBlock[] blocks)
         {
-            if (blocks is [])
+            if (blocks.Length == 0)
             {
                 return sb;
             }
@@ -426,8 +425,8 @@ internal static class DocfxYamlBuilderExtensions
             for (var i = 0; i < blocks.Length; i++)
             {
                 var block = blocks[i];
-                var receiverUid = block.Receiver is { Uid: [_, ..] uid }
-                    ? CommentIdPrefix.Strip(uid)
+                var receiverUid = block.Receiver.Uid.Length > 0
+                    ? CommentIdPrefix.Strip(block.Receiver.Uid)
                     : block.Receiver.DisplayName;
                 _ = sb.Append("  - receiverName: ").AppendScalar(block.ReceiverName).AppendLine()
                     .Append("    receiverType: ").AppendScalar(receiverUid).AppendLine()
@@ -451,7 +450,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendSeealso(string[] seealso)
         {
-            if (seealso is [])
+            if (seealso.Length == 0)
             {
                 return sb;
             }
@@ -515,27 +514,9 @@ internal static class DocfxYamlBuilderExtensions
         /// </summary>
         /// <param name="type">Enum type to render.</param>
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
-        internal StringBuilder AppendEnumSyntax(ApiEnumType type)
-        {
-            if (type.Values is [])
-            {
-                return sb;
-            }
-
-            _ = sb.Append(SyntaxBlockHeader)
-                .AppendSyntaxContent(type.Attributes, $"public enum {type.Name}", indent: "    ")
-                .Append("    return:\n    ").Append(TypeFieldLabel)
-                .AppendScalar(ReferenceScalar(type.UnderlyingType))
-                .AppendLine()
-                .Append("    parameters:\n");
-
-            for (var i = 0; i < type.Values.Length; i++)
-            {
-                _ = sb.AppendEnumValue(type.Values[i]);
-            }
-
-            return sb;
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal StringBuilder AppendEnumSyntax(ApiEnumType type) =>
+            sb.AppendEnumSyntax(type, DefaultConverter);
 
         /// <summary>Converter overload that threads <paramref name="converter"/> into each enum value's description.</summary>
         /// <param name="type">Enum type to render.</param>
@@ -543,7 +524,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendEnumSyntax(ApiEnumType type, XmlDocToMarkdown converter)
         {
-            if (type.Values is [])
+            if (type.Values.Length == 0)
             {
                 return sb;
             }
@@ -656,7 +637,7 @@ internal static class DocfxYamlBuilderExtensions
         internal StringBuilder AppendAttributes(ApiAttribute[] attributes)
         {
             var filtered = DocfxAttributeFilter.Filter(attributes);
-            if (filtered is [])
+            if (filtered.Length == 0)
             {
                 return sb;
             }
@@ -682,13 +663,13 @@ internal static class DocfxYamlBuilderExtensions
             // alongside the attribute type -- gives the YAML enough fidelity
             // to differentiate `[Browsable]` from `[Browsable(false)]` at the
             // metadata level without parsing arguments.
-            if (attribute.ConstructorUid is [_, ..] ctorUid)
+            if (attribute.ConstructorUid.Length > 0)
             {
-                var ctorScalar = StripCommentIdPrefixIfPresent(ctorUid);
+                var ctorScalar = StripCommentIdPrefixIfPresent(attribute.ConstructorUid);
                 _ = sb.Append("    ctor: ").AppendScalar(ctorScalar).AppendLine();
             }
 
-            if (attribute.Arguments is [])
+            if (attribute.Arguments.Length == 0)
             {
                 _ = sb.Append("    arguments: []\n");
                 return sb;
@@ -726,12 +707,12 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendQualifiedScalar(string left, char separator, string right)
         {
-            if (left is [])
+            if (left.Length == 0)
             {
                 return sb.AppendScalar(right);
             }
 
-            if (right is [])
+            if (right.Length == 0)
             {
                 return sb.AppendScalar(left);
             }
@@ -788,7 +769,7 @@ internal static class DocfxYamlBuilderExtensions
             string indent)
         {
             var filtered = DocfxAttributeFilter.Filter(attributes);
-            if (filtered is [])
+            if (filtered.Length == 0)
             {
                 return sb.Append(indent).Append("content: ").AppendScalar(signature).AppendLine();
             }
@@ -810,7 +791,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendParameters(ApiParameter[] parameters, string indent)
         {
-            if (parameters is [])
+            if (parameters.Length == 0)
             {
                 return sb;
             }
@@ -878,7 +859,7 @@ internal static class DocfxYamlBuilderExtensions
         /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
         internal StringBuilder AppendBlockScalar(string prefix, string value)
         {
-            if (value is [])
+            if (value.Length == 0)
             {
                 return sb;
             }

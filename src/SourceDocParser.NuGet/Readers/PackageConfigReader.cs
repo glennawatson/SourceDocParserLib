@@ -162,7 +162,7 @@ internal static class PackageConfigReader
             throw new JsonException($"Required string property '{GetDisplayName(propertyName)}' missing or not a string under '{GetDisplayName(parentPath)}'.");
         }
 
-        return value.GetString() ?? throw new JsonException($"Required string property '{GetDisplayName(propertyName)}' under '{GetDisplayName(parentPath)}' was null.");
+        return value.GetString()!;
     }
 
     /// <summary>Returns the string value of an optional property, or null if the property is absent or not a string.</summary>

@@ -38,7 +38,7 @@ public static class MemberDisplayFormatter
     {
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(parameterTypeDisplayNames);
-        if (parameterTypeDisplayNames is [])
+        if (parameterTypeDisplayNames.Length == 0)
         {
             return string.Create(label.Length + ParenthesesLength, label, static (span, source) =>
             {

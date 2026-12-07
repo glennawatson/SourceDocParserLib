@@ -142,13 +142,18 @@ internal static class UnresolvableReferenceFilter
     /// <summary>Tests <paramref name="version"/> against the known sentinel values that compiler/source-generator output uses for never- resolvable refs.</summary>
     /// <param name="version">The assembly version (may be null).</param>
     /// <returns>True when the version matches a stub sentinel.</returns>
-    internal static bool IsStubVersion(Version? version) => version switch
-    {
-        null => false,
-        { Major: StubVersionZero, Minor: StubVersionZero, Build: StubVersionZero, Revision: StubVersionZero }
-            or { Major: StubVersionMax, Minor: StubVersionMax, Build: StubVersionMax, Revision: StubVersionMax } => true,
-        _ => false,
-    };
+    internal static bool IsStubVersion(Version? version) =>
+        version is not null && (MatchesAllComponents(version, StubVersionZero) || MatchesAllComponents(version, StubVersionMax));
+
+    /// <summary>Checks whether all four components of <paramref name="version"/> equal <paramref name="expected"/>.</summary>
+    /// <param name="version">Version to inspect.</param>
+    /// <param name="expected">Target component value.</param>
+    /// <returns>True when all four components match.</returns>
+    internal static bool MatchesAllComponents(Version version, int expected) =>
+        version.Major == expected
+        && version.Minor == expected
+        && version.Build == expected
+        && version.Revision == expected;
 
     /// <summary>Tests the simple <paramref name="assemblyName"/> against the exact-match set and prefix list.</summary>
     /// <param name="assemblyName">The simple assembly name (no extension).</param>

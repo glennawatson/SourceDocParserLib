@@ -34,8 +34,4 @@ The configured jobs measure .NET 10 and .NET 11 independently. Allocation
 profiling runs separately through `PipelinePhaseAllocationBenchmarks` and
 `NuGetFetchAllocationBenchmarks`; profiled timings are not used for comparisons.
 
-The standalone `SourceDocParser.Docfx.StandaloneBenchmarks` and
-`Docfx.StandaloneBenchmarks` projects exercise YAML generation. Their default
-multi-package fixture differs from the pinned Refit comparison. Align package
-versions, target frameworks, reference files, visibility settings, and emitted
-API inventories before comparing another workload.
+The standalone `SourceDocParser.Docfx.StandaloneBenchmarks` project exercises YAML generation. Its default multi-package fixture differs from the pinned Refit comparison. Align package versions, target frameworks, reference files, visibility settings, and emitted API inventories before comparing another workload.

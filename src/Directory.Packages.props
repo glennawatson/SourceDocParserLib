@@ -31,19 +31,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Docfx.Dotnet is referenced only by the head-to-head comparison
-         benchmark project; never by the production library. Lives in
-         its own benchmark assembly so docfx's transitive Roslyn /
-         Decompiler pins stay isolated and can be VersionOverride'd
-         locally if a future docfx release drops back to older deps. -->
-    <PackageVersion Include="Docfx.Dotnet" Version="2.81.0" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageVersion Include="StyleSharp.Analyzers" Version="$(RoslynCommonAnalyzersVersion)" />
     <PackageVersion Include="PerformanceSharp.Analyzers" Version="$(RoslynCommonAnalyzersVersion)" />
     <PackageVersion Include="SecuritySharp.Analyzers" Version="$(RoslynCommonAnalyzersVersion)" />
@@ -51,6 +38,7 @@
 
   <ItemGroup>
     <PackageVersion Include="TUnit" Version="1.90.6" />
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />

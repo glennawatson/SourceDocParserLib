@@ -38,12 +38,21 @@ public sealed partial class NuGetFetcher : INuGetFetcher, IDisposable
             ?? throw new FileNotFoundException("The documentation package declarations are missing.", Path.Combine(rootDirectory, "nuget-packages.json"));
         var groups = await RestoreGroupsAsync(rootDirectory, apiPath, logger ?? NullLogger.Instance, cancellationToken).ConfigureAwait(false);
         var current = await RestoredAssemblyManifest.GetPathAsync(rootDirectory, apiPath, cancellationToken).ConfigureAwait(false);
-        if (!path.Equals(current, StringComparison.Ordinal))
+        EnsureStableManifestPath(path, current);
+
+        await RestoredAssemblyManifest.WriteAsync(path, groups, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Verifies that the documentation package manifest did not change while restoring.</summary>
+    /// <param name="initialPath">Manifest path computed before restore.</param>
+    /// <param name="currentPath">Manifest path computed after restore.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the manifest path changed mid-restore.</exception>
+    internal static void EnsureStableManifestPath(string initialPath, string? currentPath)
+    {
+        if (!initialPath.Equals(currentPath, StringComparison.Ordinal))
         {
             throw new InvalidOperationException("Package declarations changed during restore. Repeat restore with stable inputs.");
         }
-
-        await RestoredAssemblyManifest.WriteAsync(path, groups, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Builds the owner search URI for a single page of NuGet package results.</summary>
@@ -101,7 +110,7 @@ public sealed partial class NuGetFetcher : INuGetFetcher, IDisposable
     /// <param name="cancellationToken">Cancellation token for the request.</param>
     /// <returns>The total number of matching packages reported by the search service.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Task<int> FetchOwnerSearchPageAsync(
+    internal static Task<int> FetchOwnerSearchPageAsync(
         HttpClient client,
         Uri url,
         List<string> packageIds,
@@ -125,12 +134,9 @@ public sealed partial class NuGetFetcher : INuGetFetcher, IDisposable
     /// <param name="logger">Logger for endpoint discovery and per-owner counts.</param>
     /// <param name="cancellationToken">Cancellation token honoured between owner queries and per HTTP call.</param>
     /// <returns>A list of (id, version) tuples; versions are <see langword="null"/> at this stage and resolved later.</returns>
-    /// <remarks>
-    /// Consults the NuGet search service for each owner defined in the configuration.
-    /// </remarks>
-    private static async Task<List<(string Id, string? Version)>> DiscoverAllPackagesAsync(HttpClient client, PackageConfig config, ILogger logger, CancellationToken cancellationToken)
+    internal static async Task<List<(string Id, string? Version)>> DiscoverAllPackagesAsync(HttpClient client, PackageConfig config, ILogger logger, CancellationToken cancellationToken)
     {
-        if (config.NugetPackageOwners is [])
+        if (config.NugetPackageOwners.Length is 0)
         {
             return [];
         }
@@ -164,7 +170,7 @@ public sealed partial class NuGetFetcher : INuGetFetcher, IDisposable
     /// <param name="cancellationToken">Cancellation token honoured by the HTTP request.</param>
     /// <returns>The resolved search endpoint URI.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the service index does not advertise the required search service type.</exception>
-    private static async Task<Uri> ResolveSearchEndpointAsync(
+    internal static async Task<Uri> ResolveSearchEndpointAsync(
         HttpClient client,
         CancellationToken cancellationToken)
     {
@@ -206,11 +212,7 @@ public sealed partial class NuGetFetcher : INuGetFetcher, IDisposable
     /// <param name="owner">The NuGet owner account to query.</param>
     /// <param name="cancellationToken">Cancellation token honoured between pages and per HTTP call.</param>
     /// <returns>A list of discovered package identifiers.</returns>
-    /// <remarks>
-    /// Packages (including unlisted) are enumerated. Deprecated packages are skipped
-    /// so they don't appear in the documentation. Deduplication is handled by the caller.
-    /// </remarks>
-    private static async Task<List<string>> DiscoverPackagesByOwnerAsync(
+    internal static async Task<List<string>> DiscoverPackagesByOwnerAsync(
         HttpClient client,
         Uri searchEndpoint,
         string owner,

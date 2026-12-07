@@ -42,8 +42,9 @@ internal static class DocfxWellKnownBases
     /// <returns>The shared base reference, or <see langword="null"/>.</returns>
     internal static ApiTypeReference? For(ApiType type) => type switch
     {
-        ApiObjectType { Kind: ApiObjectKind.Class or ApiObjectKind.Record } => _objectRef,
         ApiObjectType { Kind: ApiObjectKind.Struct or ApiObjectKind.RecordStruct } => _valueTypeRef,
+        ApiObjectType { Kind: ApiObjectKind.Interface } => null,
+        ApiObjectType => _objectRef,
         ApiEnumType => _enumRef,
         ApiDelegateType => _multicastDelegateRef,
         _ => null,

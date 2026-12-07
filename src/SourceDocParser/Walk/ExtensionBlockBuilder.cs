@@ -76,13 +76,9 @@ internal static class ExtensionBlockBuilder
             return null;
         }
 
-        if (marker.ExtensionParameter is not { } receiverParam)
-        {
-            return null;
-        }
-
-        var receiverRef = context.TypeRefs.GetOrAdd(receiverParam.Type, SymbolWalkerHelpers.BuildReference);
-        var blockMembers = MemberBuilder.Build(marker, marker.Name, marker.GetDocumentationCommentId() ?? string.Empty, context);
+        var receiverParam = marker.ExtensionParameter!;
+        var receiverRef = context.TypeRefs.GetOrAdd(receiverParam.Type);
+        var blockMembers = MemberBuilder.Build(marker, marker.Name, SymbolWalkerHelpers.GetCommentId(marker), context);
         return new(receiverParam.Name, receiverRef, blockMembers);
     }
 }

@@ -20,8 +20,7 @@ internal static class TypeForwardingHelpers
     internal static ImmutableArray<INamedTypeSymbol> GetForwardedTypes(IAssemblySymbol assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);
-        var forwarded = assembly.GetForwardedTypes();
-        return forwarded.IsDefault ? [] : forwarded;
+        return assembly.GetForwardedTypes();
     }
 
     /// <summary>Returns whether a type has a resolved definition.</summary>
@@ -41,8 +40,7 @@ internal static class TypeForwardingHelpers
     {
         ArgumentNullException.ThrowIfNull(forwarded);
         ArgumentNullException.ThrowIfNull(seenTypeUids);
-        var uid = forwarded.GetDocumentationCommentId();
-        return uid is { Length: > 0 } && seenTypeUids.Contains(uid);
+        return seenTypeUids.Contains(SymbolWalkerHelpers.GetCommentId(forwarded));
     }
 
     /// <summary>Enqueues forwarded targets for metadata inspection.</summary>

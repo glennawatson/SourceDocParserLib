@@ -67,7 +67,7 @@ internal static class ReferencePackageOverrides
         for (var i = 0; i < target.Libraries.Count; i++)
         {
             var library = target.Libraries[i];
-            if (library is not { Name: { } id, Version: { } version }
+            if (library.Name is not { } id || library.Version is not { } version
                 || id.Equals(rootId, StringComparison.OrdinalIgnoreCase))
             {
                 continue;

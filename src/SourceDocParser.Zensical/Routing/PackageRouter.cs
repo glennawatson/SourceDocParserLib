@@ -32,41 +32,14 @@ internal static class PackageRouter
         ArgumentNullException.ThrowIfNull(assemblyName);
         ArgumentNullException.ThrowIfNull(rules);
 
-        if (rules is [])
-        {
-            return assemblyName;
-        }
-
         for (var i = 0; i < rules.Length; i++)
         {
-            var rule = rules[i];
-            if (Matches(assemblyName, rule.AssemblyPrefix))
+            if (MetadataGrouper.MatchesAssemblyPrefix(assemblyName, rules[i].AssemblyPrefix))
             {
-                return rule.FolderName;
+                return rules[i].FolderName;
             }
         }
 
-        return null;
-    }
-
-    /// <summary>Tests whether <paramref name="assemblyName"/> equals <paramref name="prefix"/> exactly or starts with <c>prefix + "."</c>.</summary>
-    /// <param name="assemblyName">Candidate assembly name.</param>
-    /// <param name="prefix">Bare-id prefix to match.</param>
-    /// <returns>True for exact match or prefix-with-dot match.</returns>
-    private static bool Matches(string assemblyName, string prefix)
-    {
-        if (prefix is not [_, ..])
-        {
-            return false;
-        }
-
-        if (assemblyName.Equals(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return assemblyName.Length > prefix.Length
-            && assemblyName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-            && assemblyName[prefix.Length] == '.';
+        return rules is [] ? assemblyName : null;
     }
 }

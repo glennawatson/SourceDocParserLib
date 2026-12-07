@@ -28,7 +28,7 @@ internal static class DocfxAttributeFilter
     /// <returns>The presentation-filtered list, in original order.</returns>
     internal static ApiAttribute[] Filter(ApiAttribute[] attributes)
     {
-        if (attributes is [])
+        if (attributes.Length == 0)
         {
             return [];
         }

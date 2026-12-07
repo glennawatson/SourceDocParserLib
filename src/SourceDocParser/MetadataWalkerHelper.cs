@@ -2,8 +2,6 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
-using SourceDocParser.LibCompilation;
 using SourceDocParser.Model;
 using SourceDocParser.SourceLink;
 using SourceDocParser.Walk;
@@ -34,7 +32,12 @@ internal static partial class MetadataWalkerHelper
                 var ctx = work.Context;
                 if (LoadAndWalkAssembly(work, ctx.SymbolWalker, ctx.SourceLinkResolverFactory, ctx.Logger) is { } catalog)
                 {
-                    ctx.Merger.Add(catalog);
+                    ctx.Merger?.Add(catalog);
+                    if (ctx.WalkedCatalogs is { } walkedCatalogs)
+                    {
+                        walkedCatalogs[work.WorkIndex] = catalog;
+                    }
+
                     ctx.TypesByTfm.GetOrAdd(catalog.Tfm, static _ => []).Add(catalog.Types);
                     _ = Interlocked.Increment(ref ctx.CatalogCount.Value);
                 }
@@ -71,7 +74,7 @@ internal static partial class MetadataWalkerHelper
             var paths = owner.Group.AssemblyPaths;
             for (var j = 0; j < paths.Length; j++)
             {
-                items.Add(new(owner, paths[j], context));
+                items.Add(new(owner, paths[j], context, items.Count));
             }
         }
 
@@ -100,27 +103,22 @@ internal static partial class MetadataWalkerHelper
             var (compilation, assembly) = work.Owner.Loader.Load(work.AssemblyPath, work.Owner.Group.FallbackIndex);
             using var sourceLinks = sourceLinkResolverFactory(work.AssemblyPath);
             var catalog = symbolWalker.Walk(work.Owner.Group.Tfm, assembly, compilation, sourceLinks);
-            LogInvokerHelper.Invoke(
-                logger,
-                LogLevel.Trace,
-                tfm,
-                catalog.Types.Length,
-                work.AssemblyPath,
-                GetAssemblyName,
-                static (l, walkTfm, typeCount, assemblyName) => LogAssemblyWalked(l, walkTfm, assemblyName, typeCount));
+            if (logger.IsEnabled(LogLevel.Trace))
+            {
+                var assemblyName = Path.GetFileNameWithoutExtension(work.AssemblyPath);
+                LogAssemblyWalked(logger, tfm, assemblyName, catalog.Types.Length);
+            }
 
             return catalog;
         }
         catch (Exception ex)
         {
-            LogInvokerHelper.Invoke(
-                logger,
-                LogLevel.Error,
-                ex,
-                tfm,
-                work.AssemblyPath,
-                GetAssemblyName,
-                LogAssemblyLoadFailed);
+            if (logger.IsEnabled(LogLevel.Error))
+            {
+                var assemblyName = Path.GetFileNameWithoutExtension(work.AssemblyPath);
+                LogAssemblyLoadFailed(logger, ex, tfm, assemblyName);
+            }
+
             return null;
         }
     }
@@ -154,10 +152,4 @@ internal static partial class MetadataWalkerHelper
     /// <param name="assembly">Assembly name (no extension).</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "    {Tfm}/{Assembly}: load failed")]
     internal static partial void LogAssemblyLoadFailed(ILogger logger, Exception exception, string tfm, string assembly);
-
-    /// <summary>Extracts the file name from a non-null assembly path.</summary>
-    /// <param name="path">Assembly path.</param>
-    /// <returns>The assembly file name without its extension.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static string GetAssemblyName(string path) => Path.GetFileNameWithoutExtension(path);
 }

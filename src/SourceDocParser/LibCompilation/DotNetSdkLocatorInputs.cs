@@ -51,16 +51,19 @@ internal readonly record struct DotNetSdkLocatorInputs(
     /// foreign caller mutates env vars at the same time.
     /// </summary>
     /// <returns>The frozen snapshot.</returns>
-    internal static DotNetSdkLocatorInputs Snapshot()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DotNetSdkLocatorInputs Snapshot() =>
+        CreateSnapshot(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), OperatingSystem.IsLinux());
+
+    /// <summary>Captures environment variables and special folders for the specified platform flags.</summary>
+    /// <param name="isWindows">True to include Windows ProgramFiles folders.</param>
+    /// <param name="isMacOs">True to set macOS flag.</param>
+    /// <param name="isLinux">True to set Linux flag.</param>
+    /// <returns>The frozen snapshot.</returns>
+    internal static DotNetSdkLocatorInputs CreateSnapshot(bool isWindows, bool isMacOs, bool isLinux)
     {
-        // .NET's env-var reads are themselves atomic, but we still
-        // serialise the multi-read sequence so the FOUR strings we
-        // capture (DOTNET_ROOT / DOTNET_ROOT(x86) / PATH / profile)
-        // come from the same instant of time -- that's the contract
-        // tests want when they exercise specific combinations.
         lock (_snapshotGate)
         {
-            var isWindows = OperatingSystem.IsWindows();
             var programFiles = isWindows ? NullIfBlank(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)) : null;
             var programFilesX86 = isWindows ? NullIfBlank(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)) : null;
             var userProfile = NullIfBlank(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
@@ -72,8 +75,8 @@ internal readonly record struct DotNetSdkLocatorInputs(
                 ProgramFiles: programFiles,
                 ProgramFilesX86: programFilesX86,
                 IsWindows: isWindows,
-                IsMacOs: OperatingSystem.IsMacOS(),
-                IsLinux: OperatingSystem.IsLinux());
+                IsMacOs: isMacOs,
+                IsLinux: isLinux);
         }
     }
 

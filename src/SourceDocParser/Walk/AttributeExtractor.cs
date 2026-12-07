@@ -85,10 +85,10 @@ internal static class AttributeExtractor
             }
 
             isObsolete = true;
-            var message = data.ConstructorArguments is [var first, ..]
-                ? first.Value as string
+            var message = !data.ConstructorArguments.IsEmpty
+                ? data.ConstructorArguments[0].Value as string
                 : null;
-            obsoleteMessage = message is [_, ..] ? message : null;
+            obsoleteMessage = string.IsNullOrEmpty(message) ? null : message;
         }
 
         return (attributes, isObsolete, obsoleteMessage);
@@ -112,10 +112,10 @@ internal static class AttributeExtractor
                 continue;
             }
 
-            var message = data.ConstructorArguments is [var first, ..]
-                ? first.Value as string
+            var message = !data.ConstructorArguments.IsEmpty
+                ? data.ConstructorArguments[0].Value as string
                 : null;
-            return (true, message is [_, ..] ? message : null);
+            return (true, string.IsNullOrEmpty(message) ? null : message);
         }
 
         return (false, null);
@@ -156,8 +156,8 @@ internal static class AttributeExtractor
         var displayName = attributeClass is null
             ? AttributeSuffix
             : StripAttributeSuffix(attributeClass.Name);
-        var uid = attributeClass?.GetDocumentationCommentId() ?? string.Empty;
-        var ctorUid = data.AttributeConstructor?.GetDocumentationCommentId() ?? string.Empty;
+        var uid = SymbolWalkerHelpers.GetCommentId(attributeClass);
+        var ctorUid = SymbolWalkerHelpers.GetCommentId(data.AttributeConstructor);
 
         var positional = data.ConstructorArguments;
         var named = data.NamedArguments;
@@ -193,32 +193,23 @@ internal static class AttributeExtractor
     /// </summary>
     /// <param name="constant">The typed constant to format.</param>
     /// <returns>The source-like rendering.</returns>
-    internal static string FormatConstant(in TypedConstant constant)
-    {
-        if (constant.IsNull)
-        {
-            return "null";
-        }
-
-        return constant.Kind switch
-        {
-            TypedConstantKind.Type => constant.Value is ITypeSymbol type
-                ? $"typeof({type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)})"
-                : "typeof(?)",
-            TypedConstantKind.Enum => FormatEnumConstant(constant),
-            TypedConstantKind.Array => FormatArrayConstant(constant),
-            _ => FormatPrimitive(constant.Value),
-        };
-    }
+    internal static string FormatConstant(in TypedConstant constant) =>
+        constant.IsNull
+            ? "null"
+            : constant.Kind switch
+            {
+                TypedConstantKind.Type => $"typeof({((ITypeSymbol)constant.Value!).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)})",
+                TypedConstantKind.Enum => FormatEnumConstant(constant),
+                TypedConstantKind.Array => FormatArrayConstant(constant),
+                _ => FormatPrimitive(constant.Value),
+            };
 
     /// <summary>Formats an enum-typed constant as <c>EnumName.MemberName</c> (best effort).</summary>
     /// <param name="constant">An enum-typed constant.</param>
     /// <returns>The formatted enum literal.</returns>
     internal static string FormatEnumConstant(in TypedConstant constant)
     {
-        var typeName = constant.Type is INamedTypeSymbol named
-            ? named.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)
-            : "?";
+        var typeName = ((INamedTypeSymbol)constant.Type!).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
         return string.Create(CultureInfo.InvariantCulture, $"{typeName}.{constant.Value}");
     }
 
@@ -251,7 +242,7 @@ internal static class AttributeExtractor
         char c => string.Create(CultureInfo.InvariantCulture, $"{SingleQuote}{c}{SingleQuote}"),
         bool b => b ? "true" : "false",
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
-        _ => value.ToString() ?? string.Empty,
+        _ => value.ToString()!,
     };
 
     /// <summary>Formats a C# string literal with escaped quotes and backslashes.</summary>

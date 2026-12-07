@@ -2,6 +2,7 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Text;
 using SourceDocParser.Model;
 using SourceDocParser.Zensical.Options;
@@ -26,12 +27,28 @@ internal static class PageFrontmatter
     /// <summary>Typical space required for each overload anchor.</summary>
     private const int OverloadAnchorCapacity = 32;
 
+    /// <summary>YAML frontmatter delimiter line.</summary>
+    private const string YamlDelimiter = "---";
+
+    /// <summary>YAML tags key line.</summary>
+    private const string TagsKeyLine = "tags:";
+
+    /// <summary>YAML kind tag prefix.</summary>
+    private const string KindTagPrefix = "  - kind/";
+
+    /// <summary>YAML namespace tag prefix.</summary>
+    private const string NamespaceTagPrefix = "  - namespace/";
+
+    /// <summary>YAML package tag prefix.</summary>
+    private const string PackageTagPrefix = "  - package/";
+
+    /// <summary>Display label for the unnamed global namespace.</summary>
+    private const string GlobalNamespaceLabel = "(global)";
+
     /// <summary>
     /// Renders the type-page frontmatter block for <paramref name="type"/>,
     /// terminated by the closing <c>---</c>, a hidden mkdocs-autorefs
-    /// anchor for the type's UID, and a blank line. The anchor lets
-    /// other pages link to this type via the
-    /// <c>[Name][T:Full.Type.Name]</c> autoref form.
+    /// anchor for the type's UID, and a blank line.
     /// </summary>
     /// <param name="type">The type whose page is about to render.</param>
     /// <param name="options">Routing + cross-link tunables.</param>
@@ -55,9 +72,9 @@ internal static class PageFrontmatter
         var assembly = type.AssemblyName;
         var package = PackageRouter.ResolveFolder(assembly, options.PackageRouting) ?? assembly;
         var kind = KindLabel(type);
-        var ns = type.Namespace is [_, ..] ? type.Namespace : "(global)";
+        var namespaceLabel = type.Namespace.Length > 0 ? type.Namespace : GlobalNamespaceLabel;
 
-        AppendBlock(sb, kind: kind, ns: ns, assembly: assembly, package: package, isObsolete: type.IsObsolete, includeInSearch: options.IncludeInSearch);
+        AppendBlock(sb, kind: kind, namespaceLabel: namespaceLabel, assembly: assembly, package: package, isObsolete: type.IsObsolete, includeInSearch: options.IncludeInSearch);
         AppendUidAnchor(sb, type.Uid);
         AppendMemberUidAnchors(sb, type);
         _ = sb.AppendLine();
@@ -77,8 +94,9 @@ internal static class PageFrontmatter
     /// <returns>The frontmatter block plus a UID anchor per overload.</returns>
     internal static string ForMember(ApiType containingType, ApiMember member, ApiMember[] overloads, ZensicalEmitterOptions options)
     {
-        var sb = new StringBuilder(capacity: InitialCapacity + ((overloads?.Length ?? 0) * OverloadAnchorCapacity));
-        _ = AppendForMember(sb, containingType, member, overloads!, options);
+        ArgumentNullException.ThrowIfNull(overloads);
+        var sb = new StringBuilder(capacity: InitialCapacity + (overloads.Length * OverloadAnchorCapacity));
+        _ = AppendForMember(sb, containingType, member, overloads, options);
         return sb.ToString();
     }
 
@@ -98,9 +116,9 @@ internal static class PageFrontmatter
         var assembly = containingType.AssemblyName;
         var package = PackageRouter.ResolveFolder(assembly, options.PackageRouting) ?? assembly;
         var kind = MemberKindLabel(member.Kind);
-        var ns = containingType.Namespace is [_, ..] ? containingType.Namespace : "(global)";
+        var namespaceLabel = containingType.Namespace.Length > 0 ? containingType.Namespace : GlobalNamespaceLabel;
 
-        AppendBlock(sb, kind: kind, ns: ns, assembly: assembly, package: package, isObsolete: member.IsObsolete, includeInSearch: options.IncludeInSearch);
+        AppendBlock(sb, kind: kind, namespaceLabel: namespaceLabel, assembly: assembly, package: package, isObsolete: member.IsObsolete, includeInSearch: options.IncludeInSearch);
         for (var i = 0; i < overloads.Length; i++)
         {
             AppendUidAnchor(sb, overloads[i].Uid);
@@ -110,25 +128,97 @@ internal static class PageFrontmatter
         return sb;
     }
 
+    /// <summary>Appends frontmatter for a member-category page (for example <c>Methods.md</c>) without top-of-page member anchors.</summary>
+    /// <param name="sb">Destination builder.</param>
+    /// <param name="containingType">Declaring type.</param>
+    /// <param name="kind">Member category rendered on the page.</param>
+    /// <param name="options">Emitter options.</param>
+    /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
+    internal static StringBuilder AppendForMemberKind(StringBuilder sb, ApiType containingType, ApiMemberKind kind, ZensicalEmitterOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(sb);
+        ArgumentNullException.ThrowIfNull(containingType);
+        ArgumentNullException.ThrowIfNull(options);
+        var assembly = containingType.AssemblyName;
+        var package = PackageRouter.ResolveFolder(assembly, options.PackageRouting) ?? assembly;
+        var kindLabel = MemberKindLabel(kind);
+        var namespaceLabel = containingType.Namespace.Length > 0 ? containingType.Namespace : GlobalNamespaceLabel;
+
+        AppendBlock(sb, kind: kindLabel, namespaceLabel: namespaceLabel, assembly: assembly, package: package, isObsolete: containingType.IsObsolete, includeInSearch: options.IncludeInSearch);
+        _ = sb.AppendLine();
+        return sb;
+    }
+
+    /// <summary>Appends frontmatter for a consolidated namespace page.</summary>
+    /// <param name="sb">Destination builder.</param>
+    /// <param name="packageName">Logical package name.</param>
+    /// <param name="namespaceDisplayName">Display namespace name.</param>
+    /// <param name="options">Emitter options.</param>
+    /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
+    internal static StringBuilder AppendForNamespace(StringBuilder sb, string packageName, string namespaceDisplayName, ZensicalEmitterOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(sb);
+        ArgumentNullException.ThrowIfNull(packageName);
+        ArgumentNullException.ThrowIfNull(namespaceDisplayName);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _ = sb.AppendLine(YamlDelimiter)
+            .AppendLine(TagsKeyLine)
+            .Append(KindTagPrefix).AppendLine("namespace")
+            .Append(NamespaceTagPrefix).AppendLine(namespaceDisplayName)
+            .Append(PackageTagPrefix).AppendLine(packageName);
+
+        AppendSearchExclusionIfNeeded(sb, options.IncludeInSearch);
+        _ = sb.AppendLine(YamlDelimiter).AppendLine();
+        return sb;
+    }
+
+    /// <summary>Appends frontmatter for a consolidated single-page package reference.</summary>
+    /// <param name="sb">Destination builder.</param>
+    /// <param name="packageName">Logical package name.</param>
+    /// <param name="options">Emitter options.</param>
+    /// <returns>The same <paramref name="sb"/>, for chaining.</returns>
+    internal static StringBuilder AppendForPackage(StringBuilder sb, string packageName, ZensicalEmitterOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(sb);
+        ArgumentNullException.ThrowIfNull(packageName);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _ = sb.AppendLine(YamlDelimiter)
+            .AppendLine(TagsKeyLine)
+            .Append(KindTagPrefix).AppendLine("package")
+            .Append(PackageTagPrefix).AppendLine(packageName);
+
+        AppendSearchExclusionIfNeeded(sb, options.IncludeInSearch);
+        _ = sb.AppendLine(YamlDelimiter).AppendLine();
+        return sb;
+    }
+
+    /// <summary>Appends a hidden mkdocs-autorefs anchor line for <paramref name="uid"/> when non-empty.</summary>
+    /// <param name="sb">Destination builder.</param>
+    /// <param name="uid">Symbol UID to register.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void AppendUidAnchorLine(StringBuilder sb, string? uid) => AppendUidAnchor(sb, uid);
+
     /// <summary>Appends the frontmatter YAML for the supplied tag values to <paramref name="sb"/>.</summary>
     /// <param name="sb">Destination buffer.</param>
     /// <param name="kind">Short kind label (e.g. class, struct, method).</param>
-    /// <param name="ns">Namespace (or "(global)").</param>
+    /// <param name="namespaceLabel">Namespace (or "(global)").</param>
     /// <param name="assembly">Assembly name.</param>
     /// <param name="package">Package folder name.</param>
     /// <param name="isObsolete">Whether to emit the <c>obsolete</c> tag.</param>
-    /// <param name="includeInSearch">When <see langword="false"/>, append a <c>search.exclude: true</c> block so Zensical omits this page from its search index.</param>
-    private static void AppendBlock(StringBuilder sb, string kind, string ns, string assembly, string package, bool isObsolete, bool includeInSearch)
+    /// <param name="includeInSearch">When <see langword="false"/>, append a <c>search.exclude: true</c> block.</param>
+    private static void AppendBlock(StringBuilder sb, string kind, string namespaceLabel, string assembly, string package, bool isObsolete, bool includeInSearch)
     {
-        _ = sb.AppendLine("---")
-            .AppendLine("tags:")
-            .Append("  - kind/").AppendLine(kind)
-            .Append("  - namespace/").AppendLine(ns)
+        _ = sb.AppendLine(YamlDelimiter)
+            .AppendLine(TagsKeyLine)
+            .Append(KindTagPrefix).AppendLine(kind)
+            .Append(NamespaceTagPrefix).AppendLine(namespaceLabel)
             .Append("  - assembly/").AppendLine(assembly);
 
         if (!string.Equals(package, assembly, StringComparison.Ordinal))
         {
-            _ = sb.Append("  - package/").AppendLine(package);
+            _ = sb.Append(PackageTagPrefix).AppendLine(package);
         }
 
         if (isObsolete)
@@ -136,20 +226,25 @@ internal static class PageFrontmatter
             _ = sb.AppendLine("  - obsolete");
         }
 
-        if (!includeInSearch)
-        {
-            _ = sb.AppendLine("search:")
-              .AppendLine("  exclude: true");
-        }
-
-        _ = sb.AppendLine("---");
+        AppendSearchExclusionIfNeeded(sb, includeInSearch);
+        _ = sb.AppendLine(YamlDelimiter);
     }
 
-    /// <summary>
-    /// Appends a hidden mkdocs-autorefs anchor for <paramref name="uid"/>
-    /// -- the <c>[](){#UID}</c> form picks up as a cross-reference
-    /// target without rendering anything visible. No-op for empty UIDs.
-    /// </summary>
+    /// <summary>Appends the <c>search.exclude: true</c> frontmatter block when search indexing is disabled.</summary>
+    /// <param name="sb">Destination buffer.</param>
+    /// <param name="includeInSearch">Whether search indexing is enabled.</param>
+    private static void AppendSearchExclusionIfNeeded(StringBuilder sb, bool includeInSearch)
+    {
+        if (includeInSearch)
+        {
+            return;
+        }
+
+        _ = sb.AppendLine("search:")
+            .AppendLine("  exclude: true");
+    }
+
+    /// <summary>Appends a hidden mkdocs-autorefs anchor for <paramref name="uid"/>.</summary>
     /// <param name="sb">Destination buffer.</param>
     /// <param name="uid">The UID to register as an anchor.</param>
     private static void AppendUidAnchor(StringBuilder sb, string? uid)
@@ -159,22 +254,10 @@ internal static class PageFrontmatter
             return;
         }
 
-        // The anchor id MUST go through the same autoref-id transform
-        // the resolver applies to its references, otherwise references
-        // carrying arity-backticks (translated to hyphens by the
-        // resolver) won't find the anchor (which would still spell the
-        // backtick literally).
         _ = sb.Append("[](){#").Append(UidNormaliser.ToAutorefId(uid)).AppendLine("}");
     }
 
-    /// <summary>
-    /// Appends hidden anchors for the type's contained members so cross-
-    /// references to a specific member resolve to the type page when
-    /// the emitter doesn't produce a separate per-overload page --
-    /// enum values fall into this bucket. Object/union member UIDs
-    /// already get their own anchors on the per-overload page; we
-    /// don't duplicate them here.
-    /// </summary>
+    /// <summary>Appends hidden anchors for enum values whose owning enum page displays them inline.</summary>
     /// <param name="sb">Destination buffer.</param>
     /// <param name="type">The owning type.</param>
     private static void AppendMemberUidAnchors(StringBuilder sb, ApiType type)
@@ -195,15 +278,14 @@ internal static class PageFrontmatter
     /// <returns>The short kind label.</returns>
     private static string KindLabel(ApiType type) => type switch
     {
-        ApiObjectType { Kind: ApiObjectKind.Class } => "class",
         ApiObjectType { Kind: ApiObjectKind.Struct } => "struct",
         ApiObjectType { Kind: ApiObjectKind.Interface } => "interface",
         ApiObjectType { Kind: ApiObjectKind.Record } => "record",
         ApiObjectType { Kind: ApiObjectKind.RecordStruct } => "record-struct",
+        ApiObjectType => "class",
         ApiEnumType => "enum",
         ApiDelegateType => "delegate",
-        ApiUnionType => "union",
-        _ => "type",
+        _ => "union",
     };
 
     /// <summary>Maps an <see cref="ApiMemberKind"/> to its short tag label.</summary>

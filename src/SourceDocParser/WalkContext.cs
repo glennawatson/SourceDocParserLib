@@ -45,7 +45,11 @@ internal sealed record WalkContext(
     ISymbolWalker SymbolWalker,
     Func<string, ISourceLinkResolver> SourceLinkResolverFactory,
     ILogger Logger,
-    StreamingTypeMerger Merger,
+    StreamingTypeMerger? Merger,
     StrongBox<int> CatalogCount,
     StrongBox<int> LoadFailures,
-    ConcurrentDictionary<string, ConcurrentBag<ApiType[]>> TypesByTfm);
+    ConcurrentDictionary<string, ConcurrentBag<ApiType[]>> TypesByTfm)
+{
+    /// <summary>Gets the optional pre-sized slot array receiving walked catalogs by work-item index.</summary>
+    public ApiCatalog?[]? WalkedCatalogs { get; init; }
+}

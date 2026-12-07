@@ -31,7 +31,7 @@ internal static class AttributeUsageFormatter
     /// <returns>The bracket-less usage string.</returns>
     internal static string Render(ApiAttribute attribute)
     {
-        if (attribute.Arguments is [])
+        if (attribute.Arguments.Length == 0)
         {
             return attribute.DisplayName;
         }

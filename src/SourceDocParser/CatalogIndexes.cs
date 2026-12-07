@@ -68,7 +68,7 @@ public sealed class CatalogIndexes
     {
         ArgumentNullException.ThrowIfNull(types);
         ArgumentNullException.ThrowIfNull(objectInheritedUids);
-        if (types is [])
+        if (types.Length == 0)
         {
             return Empty;
         }
@@ -110,9 +110,9 @@ public sealed class CatalogIndexes
         var map = new Dictionary<string, ApiObjectType>(types.Length, StringComparer.Ordinal);
         for (var i = 0; i < types.Length; i++)
         {
-            if (types[i] is ApiObjectType { Uid: [_, ..] uid } obj && !IsCompilerGenerated(obj.Name))
+            if (types[i] is ApiObjectType obj && obj.Uid.Length > 0 && !IsCompilerGenerated(obj.Name))
             {
-                map[uid] = obj;
+                map[obj.Uid] = obj;
             }
         }
 
@@ -133,12 +133,12 @@ public sealed class CatalogIndexes
                 continue;
             }
 
-            if (type.BaseType is not { Uid: [_, ..] baseUid })
+            if (type.BaseType is not { } baseRef || baseRef.Uid.Length == 0)
             {
                 continue;
             }
 
-            AddToBucket(map, baseUid, new(type.Name, type.Uid));
+            AddToBucket(map, baseRef.Uid, new(type.Name, type.Uid));
         }
 
         return map;
@@ -160,21 +160,22 @@ public sealed class CatalogIndexes
         var map = new Dictionary<string, List<ApiMember>>(StringComparer.Ordinal);
         for (var i = 0; i < types.Length; i++)
         {
-            if (types[i] is not ApiObjectType { IsStatic: true, Members: [_, ..] members })
+            if (types[i] is not ApiObjectType { IsStatic: true } staticObj || staticObj.Members.Length == 0)
             {
                 continue;
             }
 
+            var members = staticObj.Members;
             for (var m = 0; m < members.Length; m++)
             {
                 var member = members[m];
-                if (!member.IsExtension || member.Parameters is [] || IsCompilerGenerated(member.Name))
+                if (!member.IsExtension || member.Parameters.Length == 0 || IsCompilerGenerated(member.Name))
                 {
                     continue;
                 }
 
                 var extendedUid = member.Parameters[0].Type.Uid;
-                if (extendedUid is not [_, ..])
+                if (extendedUid.Length == 0)
                 {
                     continue;
                 }
@@ -209,15 +210,16 @@ public sealed class CatalogIndexes
                 continue;
             }
 
-            if (IsCompilerGenerated(cls.Name) || cls.Uid is not [_, ..] uid)
+            if (IsCompilerGenerated(cls.Name) || cls.Uid.Length == 0)
             {
                 continue;
             }
 
             var inherited = new List<string>(objectInheritedUids.Length + InheritedMemberCapacity);
 
-            if (cls.BaseType is { Uid: [_, ..] baseUid }
-                && typesByUid.TryGetValue(baseUid, out var baseType))
+            if (cls.BaseType is { } baseRef
+                && baseRef.Uid.Length > 0
+                && typesByUid.TryGetValue(baseRef.Uid, out var baseType))
             {
                 AppendBaseMemberUids(inherited, baseType);
             }
@@ -227,7 +229,7 @@ public sealed class CatalogIndexes
                 inherited.Add(objectInheritedUids[k]);
             }
 
-            map[uid] = inherited;
+            map[cls.Uid] = inherited;
         }
 
         return map;
@@ -242,12 +244,12 @@ public sealed class CatalogIndexes
         for (var i = 0; i < members.Length; i++)
         {
             var member = members[i];
-            if (IsCompilerGenerated(member.Name) || member.Uid is not [_, ..] uid)
+            if (IsCompilerGenerated(member.Name) || member.Uid.Length == 0)
             {
                 continue;
             }
 
-            destination.Add(uid);
+            destination.Add(member.Uid);
         }
     }
 

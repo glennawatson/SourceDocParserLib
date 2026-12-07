@@ -37,15 +37,10 @@ internal static class DocfxObjectSignature
         var name = type.Name;
 
         var hasBase = type.BaseType is not null && !IsImplicitObject(type);
-        var hasInterfaces = type.Interfaces is [_, ..];
+        var hasInterfaces = type.Interfaces.Length > 0;
 
         var sb = new StringBuilder(modifiers.Length + 1 + kindKeyword.Length + 1 + name.Length + BaseListCapacity);
-        if (modifiers is [_, ..])
-        {
-            _ = sb.Append(modifiers).Append(' ');
-        }
-
-        _ = sb.Append(kindKeyword).Append(' ').Append(name);
+        _ = sb.Append(modifiers).Append(' ').Append(kindKeyword).Append(' ').Append(name);
 
         if (!hasBase && !hasInterfaces)
         {
@@ -54,9 +49,9 @@ internal static class DocfxObjectSignature
 
         _ = sb.Append(" : ");
         var first = true;
-        if (hasBase && type.BaseType is { } baseRef)
+        if (hasBase)
         {
-            _ = sb.Append(baseRef.DisplayName);
+            _ = sb.Append(type.BaseType!.DisplayName);
             first = false;
         }
 
@@ -84,7 +79,6 @@ internal static class DocfxObjectSignature
     /// <returns>The keyword sequence.</returns>
     internal static string KindKeyword(ApiObjectKind kind) => kind switch
     {
-        ApiObjectKind.Class => "class",
         ApiObjectKind.Struct => "struct",
         ApiObjectKind.Interface => "interface",
         ApiObjectKind.Record => "record",
@@ -124,5 +118,5 @@ internal static class DocfxObjectSignature
     /// <param name="type">Type to inspect.</param>
     /// <returns>True when the base reference is the implicit BCL one.</returns>
     internal static bool IsImplicitObject(ApiObjectType type) =>
-        type.BaseType is { Uid: var uid } && uid is "T:System.Object" or "T:System.ValueType";
+        type.BaseType is not null && type.BaseType.Uid is "T:System.Object" or "T:System.ValueType";
 }

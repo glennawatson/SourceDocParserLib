@@ -53,6 +53,26 @@ internal sealed class PackageRestoreSession : IDisposable
         PackagesPath = SettingsUtility.GetGlobalPackagesFolder(Settings);
     }
 
+    /// <summary>Initializes a new instance of the <see cref="PackageRestoreSession"/> class with explicit source repositories.</summary>
+    /// <param name="rootDirectory">Directory whose NuGet configuration applies.</param>
+    /// <param name="repositories">Prebuilt NuGet source repositories.</param>
+    /// <param name="logger">Destination for restore diagnostics.</param>
+    internal PackageRestoreSession(string rootDirectory, SourceRepository[] repositories, ILogger logger)
+    {
+        RootDirectory = Path.GetFullPath(rootDirectory);
+        Settings = NuGetSettings.LoadDefaultSettings(rootDirectory);
+        Sources = [with(capacity: repositories.Length)];
+        for (var i = 0; i < repositories.Length; i++)
+        {
+            Sources.Add(repositories[i].PackageSource);
+        }
+
+        _repositories = repositories;
+        _mapping = PackageSourceMapping.GetPackageSourceMapping(Settings);
+        Logger = new(logger);
+        PackagesPath = SettingsUtility.GetGlobalPackagesFolder(Settings);
+    }
+
     /// <summary>Gets the effective restore settings.</summary>
     public ISettings Settings { get; }
 
@@ -74,6 +94,34 @@ internal sealed class PackageRestoreSession : IDisposable
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Dispose() => Cache.Dispose();
+
+    /// <summary>Collects verified cached package versions from the V3 global packages folder.</summary>
+    /// <param name="packagesPath">Global packages root path.</param>
+    /// <param name="id">Package identifier.</param>
+    /// <param name="logger">Restore diagnostic logger.</param>
+    /// <param name="versions">Destination version set.</param>
+    /// <param name="getPackage">Package lookup delegate.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    internal static void CollectCachedVersions(
+        string packagesPath,
+        string id,
+        PackageRestoreLogger logger,
+        HashSet<NuGetVersion> versions,
+        Func<PackageIdentity, string, DownloadResourceResult?> getPackage,
+        CancellationToken cancellationToken)
+    {
+        var local = new FindLocalPackagesResourceV3(packagesPath);
+        foreach (var package in local.FindPackagesById(id, logger, cancellationToken))
+        {
+            using var cached = getPackage(package.Identity, packagesPath);
+            if (cached is null)
+            {
+                continue;
+            }
+
+            _ = versions.Add(package.Identity.Version);
+        }
+    }
 
     /// <summary>Acquires the requested documentation root or explicit reference package.</summary>
     /// <param name="id">Package identifier.</param>
@@ -193,6 +241,33 @@ internal sealed class PackageRestoreSession : IDisposable
         return [];
     }
 
+    /// <summary>Installs an acquired archive into NuGet's global package directory.</summary>
+    /// <param name="download">Acquired package archive.</param>
+    /// <param name="identity">Resolved package identity.</param>
+    /// <param name="source">Package source.</param>
+    /// <param name="context">NuGet acquisition policy.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The installed package reader.</returns>
+    /// <exception cref="InvalidOperationException">The source did not supply an archive.</exception>
+    internal async Task<DownloadResourceResult> InstallAsync(
+        DownloadResourceResult download,
+        PackageIdentity identity,
+        string source,
+        PackageDownloadContext context,
+        CancellationToken cancellationToken)
+    {
+        var stream = download.PackageStream ?? throw new InvalidOperationException($"NuGet did not supply an archive for '{identity}'.");
+        return await GlobalPackagesFolderUtility.AddPackageAsync(
+            download.PackageSource ?? source,
+            identity,
+            stream,
+            PackagesPath,
+            Guid.Empty,
+            context.ClientPolicyContext,
+            Logger,
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Selects the configured sources permitted for a package.</summary>
     /// <param name="id">Package identifier.</param>
     /// <returns>Mapped repositories in configuration order.</returns>
@@ -233,33 +308,6 @@ internal sealed class PackageRestoreSession : IDisposable
         return false;
     }
 
-    /// <summary>Installs an acquired archive into NuGet's global package directory.</summary>
-    /// <param name="download">Acquired package archive.</param>
-    /// <param name="identity">Resolved package identity.</param>
-    /// <param name="source">Package source.</param>
-    /// <param name="context">NuGet acquisition policy.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The installed package reader.</returns>
-    /// <exception cref="InvalidOperationException">The source did not supply an archive.</exception>
-    private async Task<DownloadResourceResult> InstallAsync(
-        DownloadResourceResult download,
-        PackageIdentity identity,
-        string source,
-        PackageDownloadContext context,
-        CancellationToken cancellationToken)
-    {
-        var stream = download.PackageStream ?? throw new InvalidOperationException($"NuGet did not supply an archive for '{identity}'.");
-        return await GlobalPackagesFolderUtility.AddPackageAsync(
-            download.PackageSource ?? source,
-            identity,
-            stream,
-            PackagesPath,
-            Guid.Empty,
-            context.ClientPolicyContext,
-            Logger,
-            cancellationToken).ConfigureAwait(false);
-    }
-
     /// <summary>Selects a root version using NuGet range and floating-version rules.</summary>
     /// <param name="repositories">Mapped package sources.</param>
     /// <param name="id">Package identifier.</param>
@@ -278,17 +326,7 @@ internal sealed class PackageRestoreSession : IDisposable
         var versions = new HashSet<NuGetVersion>();
         if (!range.IsFloating)
         {
-            var local = new FindLocalPackagesResourceV3(PackagesPath);
-            foreach (var package in local.FindPackagesById(id, Logger, cancellationToken))
-            {
-                using var cached = GlobalPackagesFolderUtility.GetPackage(package.Identity, PackagesPath);
-                if (cached is null)
-                {
-                    continue;
-                }
-
-                _ = versions.Add(package.Identity.Version);
-            }
+            CollectCachedVersions(PackagesPath, id, Logger, versions, GlobalPackagesFolderUtility.GetPackage, cancellationToken);
         }
 
         for (var i = 0; i < repositories.Count; i++)

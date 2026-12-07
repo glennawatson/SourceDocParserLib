@@ -5,15 +5,12 @@
 using SourceDocParser.Docfx.Yaml;
 using SourceDocParser.Model;
 using SourceDocParser.TestHelpers;
-using YamlDotNet.RepresentationModel;
 
 namespace SourceDocParser.Docfx.Tests.Yaml;
 
 /// <summary>
-/// Pins the namespace-page emission contract -- bucketing, sort
-/// order, page rendering -- against the DocfxNamespacePages helper
-/// in isolation. End-to-end coverage of the items+children shape
-/// happens via YamlDotNet round-trip on the rendered string.
+/// Pins the namespace-page emission contract (bucketing, sort order, and page rendering) against
+/// <see cref="DocfxNamespacePages"/> in isolation and verifies the emitted YAML item tree.
 /// </summary>
 public class DocfxNamespacePagesTests
 {
@@ -98,25 +95,21 @@ public class DocfxNamespacePagesTests
             AssemblyName: RootNamespace);
 
         var yaml = DocfxNamespacePages.Render(page).Lf();
+        var root = TestYamlParser.ParseSingleDocument(yaml);
 
-        var stream = new YamlStream();
-        using var reader = new StringReader(yaml);
-        stream.Load(reader);
-        var root = (YamlMappingNode)stream.Documents[0].RootNode;
-
-        var items = (YamlSequenceNode)root[new YamlScalarNode("items")];
+        var items = (TestYamlParser.Sequence)root["items"];
         await Assert.That(items.Children).Count().IsEqualTo(1);
-        var item = (YamlMappingNode)items.Children[0];
+        var item = (TestYamlParser.Mapping)items.Children[0];
 
-        await Assert.That(item[new YamlScalarNode("uid")].ToString()).IsEqualTo(AggregationNamespace);
-        await Assert.That(item[new YamlScalarNode("commentId")].ToString()).IsEqualTo("N:DynamicData.Aggregation");
-        await Assert.That(item[new YamlScalarNode("type")].ToString()).IsEqualTo("Namespace");
+        await Assert.That(item["uid"].ToString()).IsEqualTo(AggregationNamespace);
+        await Assert.That(item["commentId"].ToString()).IsEqualTo("N:DynamicData.Aggregation");
+        await Assert.That(item["type"].ToString()).IsEqualTo("Namespace");
 
-        var children = (YamlSequenceNode)item[new YamlScalarNode("children")];
+        var children = (TestYamlParser.Sequence)item["children"];
         await Assert.That(children.Children).Count().IsEqualTo(page.ChildUids.Length);
         await Assert.That(children.Children[0].ToString()).IsEqualTo("DynamicData.Aggregation.AggregateType");
 
-        var assemblies = (YamlSequenceNode)item[new YamlScalarNode("assemblies")];
+        var assemblies = (TestYamlParser.Sequence)item["assemblies"];
         await Assert.That(assemblies.Children).Count().IsEqualTo(1);
         await Assert.That(assemblies.Children[0].ToString()).IsEqualTo(RootNamespace);
     }

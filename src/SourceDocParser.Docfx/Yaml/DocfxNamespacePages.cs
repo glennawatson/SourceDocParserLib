@@ -40,7 +40,7 @@ internal static class DocfxNamespacePages
     internal static NamespacePage[] BuildNamespacePages(ApiType[] types)
     {
         ArgumentNullException.ThrowIfNull(types);
-        if (types is not [_, ..])
+        if (types.Length == 0)
         {
             return [];
         }
@@ -50,7 +50,7 @@ internal static class DocfxNamespacePages
         for (var i = 0; i < types.Length; i++)
         {
             var type = types[i];
-            if (type.Namespace is [])
+            if (type.Namespace.Length == 0)
             {
                 continue;
             }
@@ -60,8 +60,8 @@ internal static class DocfxNamespacePages
                 continue;
             }
 
-            var uid = CommentIdPrefix.Strip(type.Uid is [_, ..] ? type.Uid : $"T:{type.FullName}");
-            if (uid is [])
+            var uid = CommentIdPrefix.Strip(type.Uid.Length > 0 ? type.Uid : $"T:{type.FullName}");
+            if (uid.Length == 0)
             {
                 continue;
             }

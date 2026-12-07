@@ -28,12 +28,6 @@
   },
   "packageRules": [
     {
-      "description": "The Docfx comparison requires its matching compiler, decompiler, and benchmark runner versions.",
-      "matchFileNames": ["src/benchmarks/Docfx.StandaloneBenchmarks/Docfx.StandaloneBenchmarks.csproj"],
-      "matchPackageNames": ["BenchmarkDotNet", "Microsoft.CodeAnalysis.CSharp", "ICSharpCode.Decompiler", "YamlDotNet"],
-      "enabled": false
-    },
-    {
       "matchManagers": ["nuget"],
       "matchPackageNames": ["/^Microsoft\\.CodeAnalysis(\\.|$)/"],
       "groupName": "Roslyn"
@@ -68,10 +62,6 @@
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["pin", "pinDigest"],
       "group": { "commitMessageTopic": "GitHub Actions digests" }
-    },
-    {
-      "matchManagers": ["pip_requirements"],
-      "groupName": "documentation tools"
     },
     {
       "description": "Keep .NET 10 package entries on 10.x.",
