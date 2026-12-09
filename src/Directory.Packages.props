@@ -25,9 +25,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="NuGet.Commands" Version="8.0.0" />
-    <PackageVersion Include="NuGet.Frameworks" Version="8.0.0" />
-    <PackageVersion Include="NuGet.Versioning" Version="8.0.0" />
+    <PackageVersion Include="NuGet.Commands" Version="8.0.1" />
+    <PackageVersion Include="NuGet.Frameworks" Version="8.0.1" />
+    <PackageVersion Include="NuGet.Versioning" Version="8.0.1" />
   </ItemGroup>
 
   <ItemGroup>
