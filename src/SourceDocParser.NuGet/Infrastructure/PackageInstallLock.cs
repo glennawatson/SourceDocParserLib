@@ -169,7 +169,7 @@ internal static class PackageInstallLock
             }
             catch (IOException) when (timeProvider.GetUtcNow() < deadline)
             {
-                await Task.Delay(_retryDelay, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(_retryDelay, timeProvider, cancellationToken).ConfigureAwait(false);
             }
         }
     }

@@ -43,6 +43,21 @@ public class ZensicalMemberDisplayNameTests
         await Assert.That(heading).IsEqualTo("Foo.Run(int)");
     }
 
+    /// <summary>Generic parameter types in a method heading have their angle brackets escaped so the heading never contains raw HTML.</summary>
+    /// <returns>A task representing the test execution.</returns>
+    [Test]
+    public async Task MethodHeadingEscapesGenericAngleBrackets()
+    {
+        var method = NewMember(
+            "Run",
+            ApiMemberKind.Method,
+            new ApiParameter("arg", new("IEnumerable<T>", "T:System.Collections.Generic.IEnumerable`1"), false, false, false, false, false, null));
+
+        var heading = ZensicalMemberDisplayName.Heading(method, TestData.ObjectType("Foo"));
+
+        await Assert.That(heading).IsEqualTo(@"Foo.Run(IEnumerable\<T\>)");
+    }
+
     /// <summary>Property heading is <c>Type.Property</c> with no parens.</summary>
     /// <returns>A task representing the test execution.</returns>
     [Test]

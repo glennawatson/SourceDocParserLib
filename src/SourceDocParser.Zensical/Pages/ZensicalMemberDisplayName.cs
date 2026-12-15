@@ -27,19 +27,10 @@ internal static class ZensicalMemberDisplayName
     /// </summary>
     /// <param name="member">First overload in the group.</param>
     /// <param name="containingType">Declaring type.</param>
-    /// <returns>The heading text, ready to follow the leading <c>#</c>.</returns>
-    internal static string Heading(ApiMember member, ApiType containingType)
-    {
-        if (member.Kind == ApiMemberKind.Constructor)
-        {
-            return MemberDisplayFormatter.FormatWithParens(containingType.Name, ParameterTypeNames(member.Parameters));
-        }
-
-        var memberSegment = TakesParens(member.Kind)
-            ? MemberDisplayFormatter.FormatWithParens(member.Name, ParameterTypeNames(member.Parameters))
-            : member.Name;
-        return MemberDisplayFormatter.Concat(containingType.Name, '.', memberSegment);
-    }
+    /// <returns>The heading text, ready to follow the leading <c>#</c>; angle brackets are backslash-escaped.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static string Heading(ApiMember member, ApiType containingType) =>
+        ZensicalEmitterHelpers.EscapeAngleBrackets(RawHeading(member, containingType));
 
     /// <summary>
     /// Tests whether a member kind takes a parameter list when rendered as
@@ -53,6 +44,23 @@ internal static class ZensicalMemberDisplayName
         ApiMemberKind.Constructor or ApiMemberKind.Method or ApiMemberKind.Operator => true,
         _ => false,
     };
+
+    /// <summary>Builds the unescaped heading text.</summary>
+    /// <param name="member">First overload in the group.</param>
+    /// <param name="containingType">Declaring type.</param>
+    /// <returns>The raw heading text.</returns>
+    private static string RawHeading(ApiMember member, ApiType containingType)
+    {
+        if (member.Kind == ApiMemberKind.Constructor)
+        {
+            return MemberDisplayFormatter.FormatWithParens(containingType.Name, ParameterTypeNames(member.Parameters));
+        }
+
+        var memberSegment = TakesParens(member.Kind)
+            ? MemberDisplayFormatter.FormatWithParens(member.Name, ParameterTypeNames(member.Parameters))
+            : member.Name;
+        return MemberDisplayFormatter.Concat(containingType.Name, '.', memberSegment);
+    }
 
     /// <summary>Materialises the parameter type display names into a transient <c>string[]</c> the Common formatter consumes.</summary>
     /// <param name="parameters">Member parameter list.</param>

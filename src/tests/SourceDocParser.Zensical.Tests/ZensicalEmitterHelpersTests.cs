@@ -23,6 +23,17 @@ public class ZensicalEmitterHelpersTests
         await Assert.That(formatted).IsEqualTo("Result<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12>");
     }
 
+    /// <summary>Markdown formatting backslash-escapes the generic placeholder brackets.</summary>
+    /// <returns>A task representing the test execution.</returns>
+    [Test]
+    public async Task FormatMarkdownTypeNameEscapesGenericAngleBrackets()
+    {
+        const int Arity = 2;
+        var formatted = ZensicalEmitterHelpers.FormatMarkdownTypeName(ResultTypeName, Arity);
+
+        await Assert.That(formatted).IsEqualTo(@"Result\<T1, T2\>");
+    }
+
     /// <summary>Path formatting uses slash-separated namespaces and curly-brace generic placeholders.</summary>
     /// <returns>A task representing the test execution.</returns>
     [Test]

@@ -31,6 +31,6 @@ public sealed class DefaultCrefResolver : ICrefResolver
             return $"`{shortName}`";
         }
 
-        return uid is ['!', ':', ..] ? $"`{shortName}`" : $"[{shortName}][{uid}]";
+        return uid is ['!', ':', ..] ? $"`{shortName}`" : $"[{shortName.ToString().Replace("<", "\\<", StringComparison.Ordinal).Replace(">", "\\>", StringComparison.Ordinal)}][{uid}]";
     }
 }

@@ -178,7 +178,7 @@ internal static class MemberPageEmitter
         var heading = ZensicalMemberDisplayName.Heading(first, containingType);
         var kindLabel = MemberKindLabel(first.Kind);
         var typePagePath = TypePageEmitter.PathFor(containingType, options);
-        var typeName = ZensicalEmitterHelpers.FormatDisplayTypeName(containingType.Name, containingType.Arity);
+        var typeName = ZensicalEmitterHelpers.FormatMarkdownTypeName(containingType.Name, containingType.Arity);
         var typeLink = BuildTypeBackLink(memberName, typePagePath);
 
         _ = PageFrontmatter.AppendForMember(sb, containingType, first, overloads, options);

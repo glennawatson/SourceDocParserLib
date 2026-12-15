@@ -106,7 +106,7 @@ internal static class LandingPageEmitter
         for (var i = 0; i < types.Length; i++)
         {
             var type = types[i].Type;
-            var title = ZensicalEmitterHelpers.FormatDisplayTypeName(type.Name, type.Arity);
+            var title = ZensicalEmitterHelpers.FormatMarkdownTypeName(type.Name, type.Arity);
             var fileName = Path.GetFileName(TypePageEmitter.PathFor(type, context.Options));
             var summary = OneLineSummary(context.Converter.Convert(type.Documentation.Summary));
             _ = sb.Append("| [").Append(title).Append("](").Append(fileName).Append(") | ")

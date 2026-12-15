@@ -49,6 +49,13 @@ public class DefaultCrefResolverTests
         await Assert.That(DefaultCrefResolver.Instance.Render(string.Empty, "Foo".AsSpan()))
             .IsEqualTo("`Foo`");
 
+    /// <summary>The short name's angle brackets are escaped so a generic label never parses as raw HTML.</summary>
+    /// <returns>A task representing the test execution.</returns>
+    [Test]
+    public async Task RenderEscapesAngleBracketsInLinkLabel() =>
+        await Assert.That(DefaultCrefResolver.Instance.Render("T:System.Collections.Generic.List`1", "List<T>".AsSpan()))
+            .IsEqualTo(@"[List\<T\>][T:System.Collections.Generic.List`1]");
+
     /// <summary>Roslyn's <c>!:T</c> generic-parameter sentinel renders as inline code.</summary>
     /// <param name="uid">The generic-parameter sentinel UID variant under test.</param>
     /// <returns>A task representing the test execution.</returns>

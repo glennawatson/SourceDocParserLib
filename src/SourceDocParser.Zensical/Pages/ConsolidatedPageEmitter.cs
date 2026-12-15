@@ -215,7 +215,7 @@ internal static class ConsolidatedPageEmitter
         for (var i = 0; i < types.Length; i++)
         {
             var type = types[i].Type;
-            var title = ZensicalEmitterHelpers.FormatDisplayTypeName(type.Name, type.Arity);
+            var title = ZensicalEmitterHelpers.FormatMarkdownTypeName(type.Name, type.Arity);
             var kindLabel = LandingPageEmitter.KindLabelForType(type);
             var summary = ZensicalEmitterHelpers.FirstParagraphAsSingleLine(converter.Convert(type.Documentation.Summary), escapePipes: true);
 

@@ -43,7 +43,7 @@ internal static class XmlDocMarkdownHelper
         if (span.IndexOf('<') < 0)
         {
             var plain = new StringBuilder(span.Length);
-            XmlEntityDecoder.AppendDecoded(plain, span);
+            XmlEntityDecoder.AppendDecoded(plain, span, escapeAngles: true);
             return plain.ToString();
         }
 
@@ -118,7 +118,7 @@ internal static class XmlDocMarkdownHelper
             {
                 case DocTokenKind.Text:
                     {
-                        XmlEntityDecoder.AppendDecoded(sb, scanner.RawText);
+                        XmlEntityDecoder.AppendDecoded(sb, scanner.RawText, escapeAngles: true);
                         break;
                     }
 
@@ -155,7 +155,7 @@ internal static class XmlDocMarkdownHelper
 
             if (scanner.Kind == DocTokenKind.Text)
             {
-                XmlEntityDecoder.AppendDecoded(sb, scanner.RawText);
+                XmlEntityDecoder.AppendDecoded(sb, scanner.RawText, escapeAngles: !suppressTags);
                 continue;
             }
 
