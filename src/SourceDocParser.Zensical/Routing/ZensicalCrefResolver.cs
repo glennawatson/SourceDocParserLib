@@ -5,6 +5,7 @@
 using System.Collections.Frozen;
 using SourceDocParser.Model;
 using SourceDocParser.Zensical.Options;
+using SourceDocParser.Zensical.Pages;
 
 namespace SourceDocParser.Zensical.Routing;
 
@@ -100,7 +101,7 @@ public sealed class ZensicalCrefResolver : ICrefResolver
         var canonicalUid = UidNormaliser.Normalise(uid);
         if (IsEmittedUid(canonicalUid))
         {
-            return $"[{shortName}][{UidNormaliser.ToAutorefId(canonicalUid)}]";
+            return $"[{ZensicalEmitterHelpers.EscapeAngleBrackets(shortName.ToString())}][{UidNormaliser.ToAutorefId(canonicalUid)}]";
         }
 
         return TryFormatAsMicrosoftLearn(canonicalUid, shortName, out var learnLink) ? learnLink : $"`{shortName}`";
@@ -137,13 +138,14 @@ public sealed class ZensicalCrefResolver : ICrefResolver
     /// <returns>The Markdown link.</returns>
     private static string ComposeLearnLink(ReadOnlySpan<char> displayName, string baseUrl, ReadOnlySpan<char> bareName)
     {
-        var totalLen = displayName.Length + baseUrl.Length + bareName.Length + LinkDelimiterLength;
+        var label = ZensicalEmitterHelpers.EscapeAngleBrackets(displayName.ToString());
+        var totalLen = label.Length + baseUrl.Length + bareName.Length + LinkDelimiterLength;
         Span<char> dest = totalLen <= StackBufferLength ? stackalloc char[totalLen] : new char[totalLen];
         var pos = 0;
         dest[pos] = '[';
         pos++;
-        displayName.CopyTo(dest[pos..]);
-        pos += displayName.Length;
+        label.AsSpan().CopyTo(dest[pos..]);
+        pos += label.Length;
         dest[pos] = ']';
         pos++;
         dest[pos] = '(';

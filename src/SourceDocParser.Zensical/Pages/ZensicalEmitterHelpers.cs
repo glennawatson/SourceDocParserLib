@@ -34,6 +34,27 @@ internal static class ZensicalEmitterHelpers
     /// <summary>Display generic closing delimiter.</summary>
     private const char DisplayGenericClose = '>';
 
+    /// <summary>Display generic opening delimiter as text.</summary>
+    private const string DisplayGenericOpenText = "<";
+
+    /// <summary>Display generic closing delimiter as text.</summary>
+    private const string DisplayGenericCloseText = ">";
+
+    /// <summary>Markdown generic opening delimiter, escaped so it is not parsed as raw HTML.</summary>
+    private const string MarkdownGenericOpen = "\\<";
+
+    /// <summary>Markdown generic closing delimiter, escaped so it is not parsed as raw HTML.</summary>
+    private const string MarkdownGenericClose = "\\>";
+
+    /// <summary>Path generic opening delimiter as text.</summary>
+    private const string PathGenericOpenText = "{";
+
+    /// <summary>Path generic closing delimiter as text.</summary>
+    private const string PathGenericCloseText = "}";
+
+    /// <summary>Mermaid generic delimiter as text.</summary>
+    private const string MermaidGenericDelimiterText = "~";
+
     /// <summary>Display generic parameter separator.</summary>
     private const string DisplayGenericSeparator = ", ";
 
@@ -72,7 +93,7 @@ internal static class ZensicalEmitterHelpers
             return name;
         }
 
-        var suffix = new GenericPlaceholderFormatter(arity, DisplayGenericOpen, DisplayGenericClose, DisplayGenericSeparator);
+        var suffix = new GenericPlaceholderFormatter(arity, DisplayGenericOpenText, DisplayGenericCloseText, DisplayGenericSeparator);
         return string.Create(
             name.Length + suffix.Length,
             (Name: name, Suffix: suffix),
@@ -82,6 +103,36 @@ internal static class ZensicalEmitterHelpers
                 _ = state.Suffix.WriteTo(dest[state.Name.Length..]);
             });
     }
+
+    /// <summary>Formats a type name for Markdown prose, link labels and headings, with generic angle brackets backslash-escaped.</summary>
+    /// <param name="name">Base type name.</param>
+    /// <param name="arity">Generic arity.</param>
+    /// <returns>The Markdown-safe display name.</returns>
+    internal static string FormatMarkdownTypeName(string name, int arity)
+    {
+        if (arity is 0)
+        {
+            return name;
+        }
+
+        var suffix = new GenericPlaceholderFormatter(arity, MarkdownGenericOpen, MarkdownGenericClose, DisplayGenericSeparator);
+        return string.Create(
+            name.Length + suffix.Length,
+            (Name: name, Suffix: suffix),
+            static (dest, state) =>
+            {
+                state.Name.CopyTo(dest);
+                _ = state.Suffix.WriteTo(dest[state.Name.Length..]);
+            });
+    }
+
+    /// <summary>Backslash-escapes angle brackets so a name taken from the metadata renders as text in Markdown.</summary>
+    /// <param name="text">Display text containing generic angle brackets.</param>
+    /// <returns>The escaped text, or <paramref name="text"/> when it has no angle brackets.</returns>
+    internal static string EscapeAngleBrackets(string text) =>
+        text.AsSpan().IndexOfAny(DisplayGenericOpen, DisplayGenericClose) < 0
+            ? text
+            : text.Replace("<", MarkdownGenericOpen, StringComparison.Ordinal).Replace(">", MarkdownGenericClose, StringComparison.Ordinal);
 
     /// <summary>Formats a type name for use as a folder/file stem.</summary>
     /// <param name="name">Base type name.</param>
@@ -94,7 +145,7 @@ internal static class ZensicalEmitterHelpers
             return name;
         }
 
-        var suffix = new GenericPlaceholderFormatter(arity, PathGenericOpen, PathGenericClose, PathGenericSeparator);
+        var suffix = new GenericPlaceholderFormatter(arity, PathGenericOpenText, PathGenericCloseText, PathGenericSeparator);
         return string.Create(
             name.Length + suffix.Length,
             (Name: name, Suffix: suffix),
@@ -116,7 +167,7 @@ internal static class ZensicalEmitterHelpers
             return name;
         }
 
-        var suffix = new GenericPlaceholderFormatter(arity, MermaidGenericDelimiter, MermaidGenericDelimiter, MermaidGenericSeparator);
+        var suffix = new GenericPlaceholderFormatter(arity, MermaidGenericDelimiterText, MermaidGenericDelimiterText, MermaidGenericSeparator);
         return string.Create(
             name.Length + suffix.Length,
             (Name: name, Suffix: suffix),
@@ -422,16 +473,13 @@ internal static class ZensicalEmitterHelpers
     /// <param name="Open">Opening delimiter.</param>
     /// <param name="Close">Closing delimiter.</param>
     /// <param name="Separator">Separator between placeholders.</param>
-    private readonly record struct GenericPlaceholderFormatter(int Arity, char Open, char Close, string Separator)
+    private readonly record struct GenericPlaceholderFormatter(int Arity, string Open, string Close, string Separator)
     {
         /// <summary>Decimal base for integer conversions.</summary>
         private const int DecimalBase = 10;
 
-        /// <summary>Number of delimiters (opening and closing) in a generic placeholder.</summary>
-        private const int GenericDelimiterCount = 2;
-
         /// <summary>Gets the total rendered length including the delimiters.</summary>
-        public int Length => GetPlaceholderContentLength() + GenericDelimiterCount;
+        public int Length => GetPlaceholderContentLength() + Open.Length + Close.Length;
 
         /// <summary>Writes the formatted suffix into <paramref name="dest"/>.</summary>
         /// <param name="dest">Destination span.</param>
@@ -439,8 +487,8 @@ internal static class ZensicalEmitterHelpers
         public int WriteTo(in Span<char> dest)
         {
             var index = 0;
-            dest[index] = Open;
-            index++;
+            Open.CopyTo(dest);
+            index += Open.Length;
             for (var i = 0; i < Arity; i++)
             {
                 if (i > 0)
@@ -460,8 +508,8 @@ internal static class ZensicalEmitterHelpers
                 index += WritePositiveInt(dest[index..], i + 1);
             }
 
-            dest[index] = Close;
-            index++;
+            Close.CopyTo(dest[index..]);
+            index += Close.Length;
             return index;
         }
 
@@ -554,7 +602,7 @@ internal static class ZensicalEmitterHelpers
         /// <summary>Gets the rendered path length.</summary>
         public int Length => Arity == 0
             ? Name.Length
-            : Name.Length + new GenericPlaceholderFormatter(Arity, PathGenericOpen, PathGenericClose, PathGenericSeparator).Length;
+            : Name.Length + new GenericPlaceholderFormatter(Arity, PathGenericOpenText, PathGenericCloseText, PathGenericSeparator).Length;
 
         /// <summary>Writes the formatted path name into <paramref name="dest"/>.</summary>
         /// <param name="dest">Destination span.</param>
@@ -567,7 +615,7 @@ internal static class ZensicalEmitterHelpers
                 return Name.Length;
             }
 
-            var suffix = new GenericPlaceholderFormatter(Arity, PathGenericOpen, PathGenericClose, PathGenericSeparator);
+            var suffix = new GenericPlaceholderFormatter(Arity, PathGenericOpenText, PathGenericCloseText, PathGenericSeparator);
             return Name.Length + suffix.WriteTo(dest[Name.Length..]);
         }
     }

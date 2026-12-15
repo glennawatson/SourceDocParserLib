@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace SourceDocParser.XmlDoc;
@@ -46,7 +47,19 @@ internal static class XmlEntityDecoder
     /// </summary>
     /// <param name="dest">Destination buffer (appended to).</param>
     /// <param name="text">Raw text slice (entity-encoded).</param>
-    internal static void AppendDecoded(StringBuilder dest, in ReadOnlySpan<char> text)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void AppendDecoded(StringBuilder dest, in ReadOnlySpan<char> text) =>
+        AppendDecoded(dest, text, escapeAngles: false);
+
+    /// <summary>
+    /// Decodes entities like <see cref="AppendDecoded(StringBuilder, in ReadOnlySpan{char})"/>; when
+    /// <paramref name="escapeAngles"/> is set, a decoded angle bracket is backslash-escaped so literal
+    /// text such as a generic type name never parses as raw HTML in Markdown prose.
+    /// </summary>
+    /// <param name="dest">Destination buffer (appended to).</param>
+    /// <param name="text">Raw text slice (entity-encoded).</param>
+    /// <param name="escapeAngles">True when the output is Markdown prose rather than a code span or code block.</param>
+    internal static void AppendDecoded(StringBuilder dest, in ReadOnlySpan<char> text, bool escapeAngles)
     {
         ArgumentNullException.ThrowIfNull(dest);
 
@@ -75,7 +88,16 @@ internal static class XmlEntityDecoder
             }
 
             var semicolonIndex = entityStart + semicolonOffset;
-            AppendDecodedEntity(dest, text[(entityStart + 1)..semicolonIndex]);
+            var entity = text[(entityStart + 1)..semicolonIndex];
+            if (escapeAngles && entity is EntityLt or EntityGt)
+            {
+                _ = dest.Append('\\').Append(entity is EntityLt ? '<' : '>');
+            }
+            else
+            {
+                AppendDecodedEntity(dest, entity);
+            }
+
             index = semicolonIndex + 1;
         }
     }

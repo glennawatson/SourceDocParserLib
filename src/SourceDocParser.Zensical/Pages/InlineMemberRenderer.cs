@@ -230,7 +230,7 @@ internal static class InlineMemberRenderer
             .Append(" {#").Append(slug).AppendLine("}")
             .AppendLine();
 
-        AppendExpandedOverloads(sb, overloads, headingLevel + 1, scope.Converter, scope.Options);
+        AppendExpandedOverloads(sb, overloads, headingLevel + 1, scope.Converter, scope.Options, boldOverloadLabels: false);
     }
 
     /// <summary>Renders single or numbered overloads directly into <paramref name="sb"/>.</summary>
@@ -239,12 +239,14 @@ internal static class InlineMemberRenderer
     /// <param name="overloadSubheadingLevel">ATX heading level for numbered overloads.</param>
     /// <param name="converter">XML-to-Markdown converter.</param>
     /// <param name="options">Emitter options.</param>
+    /// <param name="boldOverloadLabels">True to label overloads with bold text instead of headings, for blocks nested under a heading that already sits at the deepest level.</param>
     private static void AppendExpandedOverloads(
         StringBuilder sb,
         ApiMember[] overloads,
         int overloadSubheadingLevel,
         XmlDocToMarkdown converter,
-        ZensicalEmitterOptions options)
+        ZensicalEmitterOptions options,
+        bool boldOverloadLabels)
     {
         if (overloads.Length == 1)
         {
@@ -255,8 +257,16 @@ internal static class InlineMemberRenderer
         MemberPageEmitter.AppendOverloadSignaturesSummary(sb, overloads);
         for (var i = 0; i < overloads.Length; i++)
         {
-            AppendHeadingHashes(sb, overloadSubheadingLevel);
-            _ = sb.Append(i + 1).AppendLine(". Overload").AppendLine();
+            if (boldOverloadLabels)
+            {
+                _ = sb.Append("**").Append(i + 1).AppendLine(". Overload**").AppendLine();
+            }
+            else
+            {
+                AppendHeadingHashes(sb, overloadSubheadingLevel);
+                _ = sb.Append(i + 1).AppendLine(". Overload").AppendLine();
+            }
+
             MemberPageEmitter.AppendOverloadBody(sb, overloads[i], converter, options);
         }
     }
@@ -280,7 +290,7 @@ internal static class InlineMemberRenderer
             .Append("??? info \"").Append(EscapeDetailsTitle(headingText)).AppendLine("\"");
 
         using var bodyRental = PageBuilderPool.Rent(CollapsibleBodyCapacity);
-        AppendExpandedOverloads(bodyRental.Builder, overloads, MaxMarkdownHeadingLevel, converter, options);
+        AppendExpandedOverloads(bodyRental.Builder, overloads, MaxMarkdownHeadingLevel, converter, options, boldOverloadLabels: true);
         AppendIndentedLines(sb, bodyRental.Builder.ToString());
         _ = sb.AppendLine();
     }

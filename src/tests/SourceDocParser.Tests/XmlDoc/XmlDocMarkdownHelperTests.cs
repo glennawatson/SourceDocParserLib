@@ -85,11 +85,20 @@ public class XmlDocMarkdownHelperTests
     public async Task ConvertSpanToMarkdownReturnsEmptyForEmptySpan() =>
         await Assert.That(XmlDocMarkdownHelper.ConvertSpanToMarkdown(default)).IsEqualTo(string.Empty);
 
-    /// <summary>Plain text bypasses the scanner -- entities are still decoded.</summary>
+    /// <summary>Plain text bypasses the scanner -- entities are decoded and angle brackets stay escaped so they never parse as raw HTML.</summary>
     /// <returns>A task representing the test execution.</returns>
     [Test]
     public async Task ConvertSpanToMarkdownDecodesPlainTextEntities() =>
-        await Assert.That(XmlDocMarkdownHelper.ConvertSpanToMarkdown("a &lt;b&gt; c".AsSpan())).IsEqualTo("a <b> c");
+        await Assert.That(XmlDocMarkdownHelper.ConvertSpanToMarkdown("a &lt;b&gt; c".AsSpan())).IsEqualTo(@"a \<b\> c");
+
+    /// <summary>Angle brackets decoded from entities in prose are escaped, but inline code keeps them literal.</summary>
+    /// <returns>A task representing the test execution.</returns>
+    [Test]
+    public async Task ConvertSpanToMarkdownEscapesAnglesInProseButNotInCode()
+    {
+        var rendered = XmlDocMarkdownHelper.ConvertSpanToMarkdown("Use <c>List&lt;T&gt;</c> or List&lt;T&gt;.".AsSpan());
+        await Assert.That(rendered).IsEqualTo(@"Use `List<T>` or List\<T\>.");
+    }
 
     /// <summary>Tagged input goes through the full scanner walk.</summary>
     /// <returns>A task representing the test execution.</returns>

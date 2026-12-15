@@ -76,6 +76,12 @@ public class ZensicalPageLayoutsTests
     /// <summary>Shared base widget type name.</summary>
     private const string BaseWidgetName = "BaseWidget";
 
+    /// <summary>Shared global widget UID fixture.</summary>
+    private const string GlobalWidgetUid = "T:GlobalWidget";
+
+    /// <summary>Shared global widget type name.</summary>
+    private const string GlobalWidgetName = "GlobalWidget";
+
     /// <summary>Shared net10.0 moniker.</summary>
     private const string Net10 = "net10.0";
 
@@ -267,7 +273,7 @@ public class ZensicalPageLayoutsTests
         var scope = new InlineRenderScope(new(), new(), ZensicalEmitterOptions.Default, ZensicalCatalogIndexes.Empty);
         InlineMemberRenderer.AppendInlineCategory(hashSb, globalClass, in emptyCategory, string.Empty, 1, in scope);
 
-        var richMember = BuildExhaustiveMember("T:GlobalWidget", "GlobalWidget");
+        var richMember = BuildExhaustiveMember(GlobalWidgetUid, GlobalWidgetName);
         var secondOverload = richMember with
         {
             Uid = "M:GlobalWidget.Execute(System.String)",
@@ -307,6 +313,26 @@ public class ZensicalPageLayoutsTests
         await Assert.That(static () => new ZensicalDocumentationEmitter(null!)).Throws<ArgumentNullException>();
     }
 
+    /// <summary>Collapsible multi-overload groups label overloads in bold so no heading level is skipped inside the block.</summary>
+    /// <returns>A task representing the test execution.</returns>
+    [Test]
+    public async Task CollapsibleOverloadGroupLabelsOverloadsWithoutHeadings()
+    {
+        var globalClass = BuildGlobalExhaustiveClass();
+        var first = BuildExhaustiveMember(GlobalWidgetUid, GlobalWidgetName);
+        var second = first with { Uid = "M:GlobalWidget.Execute(System.String)" };
+        var group = new ApiMemberKindGroup(ApiMemberKind.Method, [new(ExecuteName, ApiMemberKind.Method, [first, second])]);
+        var options = new ZensicalEmitterOptions([new("Other", "Unmatched")]) { InlineMemberStyle = ZensicalInlineMemberStyle.Collapsible };
+
+        var builder = new StringBuilder();
+        MemberKindPageEmitter.BuildPage(builder, globalClass, in group, new(), options);
+        var markdown = builder.ToString();
+
+        await Assert.That(markdown).Contains("    **1. Overload**");
+        await Assert.That(markdown).Contains("    **2. Overload**");
+        await Assert.That(markdown).DoesNotContain("######");
+    }
+
     /// <summary>Repeats <paramref name="word"/> separated by spaces without LINQ.</summary>
     /// <param name="word">Word to repeat.</param>
     /// <param name="count">Repeat count.</param>
@@ -321,9 +347,9 @@ public class ZensicalPageLayoutsTests
     /// <summary>Builds a global-namespace abstract-sealed class exercising type/frontmatter edge metadata.</summary>
     /// <returns>Configured <see cref="ApiObjectType"/>.</returns>
     private static ApiObjectType BuildGlobalExhaustiveClass() =>
-        TestData.ObjectType("T:GlobalWidget", "Demo") with
+        TestData.ObjectType(GlobalWidgetUid, "Demo") with
         {
-            Name = "GlobalWidget",
+            Name = GlobalWidgetName,
             Namespace = string.Empty,
             IsAbstract = true,
             IsSealed = true,

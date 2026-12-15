@@ -390,7 +390,7 @@ internal static class TypePageEmitter
             _ => "union",
         };
 
-        return $"{ZensicalEmitterHelpers.FormatDisplayTypeName(type.Name, type.Arity)} {kindLabel}";
+        return $"{ZensicalEmitterHelpers.FormatMarkdownTypeName(type.Name, type.Arity)} {kindLabel}";
     }
 
     /// <summary>Returns the folder name a type's member pages live in.</summary>

@@ -68,7 +68,7 @@ internal static class MemberKindPageEmitter
         XmlDocToMarkdown converter,
         ZensicalEmitterOptions options)
     {
-        var typeDisplayName = ZensicalEmitterHelpers.FormatDisplayTypeName(containingType.Name, containingType.Arity);
+        var typeDisplayName = ZensicalEmitterHelpers.FormatMarkdownTypeName(containingType.Name, containingType.Arity);
         var typePageFile = Path.GetFileName(TypePageEmitter.PathFor(containingType, options));
         var categoryLabel = InlineMemberRenderer.CategoryTitle(category.Kind);
         var namespaceLabel = containingType.Namespace.Length > 0 ? containingType.Namespace : "(global)";
